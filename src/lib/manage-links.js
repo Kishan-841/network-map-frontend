@@ -67,6 +67,7 @@ export const NAV_GROUPS = [
       { href: '/admin/building-types', label: 'Building types', icon: IconBuildings },
       { href: '/admin/users', label: 'Users', icon: IconUser },
       { href: '/admin/attendance', label: 'Attendance', icon: IconTeamPlan },
+      { href: '/admin/pop-maintenance', label: 'POP maintenance', icon: IconHome },
       { href: '/admin/app-releases', label: 'App releases', icon: IconSmartphone },
       { href: '/admin/system-logs', label: 'System logs', icon: IconLogs },
     ],
@@ -98,6 +99,7 @@ const SUBTITLES = {
   '/admin/building-types': 'Form options',
   '/admin/users': 'Team & roles',
   '/admin/attendance': 'Start / end day, off days',
+  '/admin/pop-maintenance': 'Monthly before / after photos',
   '/admin/app-releases': 'Partner app versions',
   '/admin/system-logs': 'Audit trail',
 }
