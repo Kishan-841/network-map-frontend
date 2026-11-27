@@ -68,6 +68,7 @@ export const NAV_GROUPS = [
       { href: '/admin/users', label: 'Users', icon: IconUser },
       { href: '/admin/attendance', label: 'Attendance', icon: IconTeamPlan },
       { href: '/admin/pop-maintenance', label: 'POP maintenance', icon: IconHome },
+      { href: '/admin/fibre-cuts', label: 'Fibre cuts', icon: IconNavigate },
       { href: '/admin/app-releases', label: 'App releases', icon: IconSmartphone },
       { href: '/admin/system-logs', label: 'System logs', icon: IconLogs },
     ],
@@ -100,6 +101,7 @@ const SUBTITLES = {
   '/admin/users': 'Team & roles',
   '/admin/attendance': 'Start / end day, off days',
   '/admin/pop-maintenance': 'Monthly before / after photos',
+  '/admin/fibre-cuts': 'Approve cut reports',
   '/admin/app-releases': 'Partner app versions',
   '/admin/system-logs': 'Audit trail',
 }
