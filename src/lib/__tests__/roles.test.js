@@ -328,3 +328,27 @@ describe('canEditFiberItem (closure / splitter edit, mirrors the backend)', () =
     expect(canEditFiberItem({ role: 'SURVEYOR' }, { createdBy: {} })).toBe(false)
   })
 })
+
+// Technicians & area heads, part 1 (spec docs/superpowers/specs/2026-11-27-technicians-01-roles-design.md).
+describe('technicians and area heads on the web', () => {
+  it('have labels', () => {
+    expect(ROLE_LABELS.TECHNICIAN).toBe('Technician')
+    expect(ROLE_LABELS.AREA_HEAD).toBe('Area head')
+  })
+  it('land on their profile — their workspace is the staff app', () => {
+    expect(homePathFor('TECHNICIAN')).toBe('/profile')
+    expect(homePathFor('AREA_HEAD')).toBe('/profile')
+  })
+  it('reach only /profile (an allow-list, so new pages stay closed)', () => {
+    for (const role of ['TECHNICIAN', 'AREA_HEAD']) {
+      expect(isForbiddenPath(role, '/profile', { role })).toBe(false)
+      for (const path of ['/dashboard', '/map', '/buildings', '/customers', '/admin/users', '/sales']) {
+        expect(isForbiddenPath(role, path, { role }), `${role} ${path}`).toBe(true)
+      }
+    }
+  })
+  it('an area head may edit the fibre network (like the API); a technician may not', () => {
+    expect(canManageFiber({ role: 'AREA_HEAD', canManageFiber: false })).toBe(true)
+    expect(canManageFiber({ role: 'TECHNICIAN', canManageFiber: true })).toBe(false)
+  })
+})

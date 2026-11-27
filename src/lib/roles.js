@@ -15,7 +15,16 @@ export const ROLE_LABELS = {
   TEAM_LEADER: 'Team leader',
   SALES_EXECUTIVE: 'Sales executive',
   PERMISSION_EXECUTIVE: 'Permission Executive',
+  AREA_HEAD: 'Area head',
+  TECHNICIAN: 'Technician',
 }
+
+/**
+ * Technicians and their area heads (spec 2026-11-27-technicians-01-roles). Their
+ * workspace is the staff app; on the web they reach their profile (and an area
+ * head the fibre editor, which the API lets them use).
+ */
+export const isFieldTech = (role) => role === 'AREA_HEAD' || role === 'TECHNICIAN'
 
 export const isPermissionExecutive = (role) => role === 'PERMISSION_EXECUTIVE'
 
@@ -127,6 +136,8 @@ export const canLocateWings = (user, building) =>
 export const FIBER_ACCESS_ROLES = ['MANAGER', 'SURVEYOR', 'SUPERVISOR']
 export const canManageFiber = (user) =>
   user?.role === 'ADMIN' ||
+  // An area head edits the network by role, no tick (mirrors backend mayManageFiber).
+  user?.role === 'AREA_HEAD' ||
   (user?.canManageFiber === true && FIBER_ACCESS_ROLES.includes(user?.role))
 /**
  * Editing one closure / splitter: the fibre tick (ADMIN always), or being the
@@ -239,7 +250,9 @@ export const homePathFor = (role) =>
               ? '/sales'
               : isPermissionExecutive(role)
                 ? '/societies'
-                : '/dashboard'
+                : isFieldTech(role)
+                  ? '/profile'
+                  : '/dashboard'
 
 /** Route prefixes each role must never reach. */
 const COVERAGE_ONLY = ['/dashboard', '/admin']
@@ -273,6 +286,8 @@ const ACCOUNTS_ALLOWED = ['/payouts', '/profile']
 const SALES_ALLOWED = ['/sales', '/profile']
 /** A permission executive reaches only their society capture + profile. */
 const PERMISSION_ALLOWED = ['/societies', '/profile']
+/** Technicians and area heads: their profile on the web (they work in the app). */
+const FIELD_TECH_ALLOWED = ['/profile']
 export const isForbiddenPath = (role, pathname, user) => {
   // Society permissions are the permission executive's (their own) and the
   // admin's (everyone's, read + visit updates — the admin does not add one:
@@ -302,6 +317,8 @@ export const isForbiddenPath = (role, pathname, user) => {
     const allowed = role === 'SALES_MANAGER' ? [...SALES_ALLOWED, ...SALES_MANAGER_PARTNER_HREFS] : SALES_ALLOWED
     return !allowed.some((p) => pathname.startsWith(p))
   }
+  // Allow-list: technicians and area heads reach only their profile.
+  if (isFieldTech(role)) return !FIELD_TECH_ALLOWED.some((p) => pathname.startsWith(p))
   // Allow-list: a permission executive reaches only /societies and /profile.
   if (isPermissionExecutive(role)) return !PERMISSION_ALLOWED.some((p) => pathname.startsWith(p))
   if (isAcquisition(role)) return COVERAGE_ONLY.some((p) => pathname.startsWith(p))
