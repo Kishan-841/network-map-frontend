@@ -207,3 +207,23 @@ body {
 .zone-chip-3 { background: rgba(168, 85, 247, 0.85); }
 .zone-chip-4 { background: rgba(99, 102, 241, 0.85); }
 .zone-chip-5 { background: rgba(193, 63, 224, 0.85); }
+
+/* Right-hand record drawer (field-team pages): slides in, 200 ms (Design.md "Animations"). */
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.drawer-slide {
+  animation: drawer-in 200ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-slide {
+    animation: none;
+  }
+}

@@ -25,3 +25,28 @@ describe('attendance helpers', () => {
     expect(WEEKDAY_NAMES[0]).toBe('Sunday')
   })
 })
+
+describe('day view summary', () => {
+  it('each state counts towards one card', async () => {
+    const { bucketOf } = await import('../attendance')
+    expect(bucketOf('PRESENT')).toBe('present')
+    expect(bucketOf('MARKED_PRESENT')).toBe('present')
+    expect(bucketOf('LEFT_EARLY')).toBe('present')
+    expect(bucketOf('LATE')).toBe('late')
+    expect(bucketOf('WORKING')).toBe('working')
+    expect(bucketOf('NOT_STARTED')).toBe('notStarted')
+    expect(bucketOf('ABSENT')).toBe('absent')
+    expect(bucketOf('MARKED_ABSENT')).toBe('absent')
+    expect(bucketOf('NOT_ENDED')).toBe('present')
+    expect(bucketOf('OFF')).toBe('off')
+    expect(bucketOf('HOLIDAY')).toBe('off')
+  })
+  it('tones and hours', async () => {
+    const { stateTone, hoursBetween } = await import('../attendance')
+    expect(stateTone('ABSENT')).toBe('bad')
+    expect(stateTone('LATE')).toBe('warn')
+    expect(stateTone('WORKING')).toBe('info')
+    expect(hoursBetween('2026-11-27T04:00:00Z', '2026-11-27T12:45:00Z')).toBe('8h 45m')
+    expect(hoursBetween('2026-11-27T04:00:00Z', null)).toBe(null)
+  })
+})

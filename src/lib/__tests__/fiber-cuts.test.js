@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { CUT_STATUS, cutActions } from '../fiber-cuts'
+import { CUT_STATUS, cutActions, matchCut } from '../fiber-cuts'
 
 // Admin Fibre cuts page (spec docs/superpowers/specs/2026-11-27-technicians-04-fibre-cuts-design.md).
 describe('fibre cut helpers', () => {
   it('status chips', () => {
     expect(CUT_STATUS.REPORTED.text).toBe('Waiting for approval')
+    expect(CUT_STATUS.APPROVED.tone).toBe('info')
     expect(CUT_STATUS.CLOSED.chip).toContain('ok')
     expect(CUT_STATUS.REJECTED.chip).toContain('bad')
   })
@@ -12,5 +13,13 @@ describe('fibre cut helpers', () => {
     expect(cutActions('REPORTED')).toEqual({ approve: true, reject: true })
     expect(cutActions('REJECTED')).toEqual({ approve: true, reject: false })
     expect(cutActions('APPROVED')).toEqual({ approve: false, reject: false })
+  })
+  it('search matches route, zone, operator and reporter', () => {
+    const c = { routeName: 'Kohinoor route', zone: { name: 'MORYA' }, operator: { name: 'Thergaon' }, createdBy: { name: 'Test Technician' } }
+    expect(matchCut(c, 'kohi')).toBe(true)
+    expect(matchCut(c, 'thergaon')).toBe(true)
+    expect(matchCut(c, 'technician')).toBe(true)
+    expect(matchCut(c, 'zzz')).toBe(false)
+    expect(matchCut(c, '  ')).toBe(true)
   })
 })

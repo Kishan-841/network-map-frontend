@@ -63,3 +63,41 @@ export const istMonth = (now = new Date()) => istToday(now).slice(0, 7)
 
 /** Where they were, as a Google Maps link (null without a location). */
 export const mapsLink = (lat, lng) => (lat == null || lng == null ? null : `https://www.google.com/maps?q=${lat},${lng}`)
+
+/** Which summary card a day state counts towards on the Day view. */
+const BUCKETS = {
+  PRESENT: 'present',
+  MARKED_PRESENT: 'present',
+  LEFT_EARLY: 'present',
+  NOT_ENDED: 'present',
+  LATE: 'late',
+  WORKING: 'working',
+  NOT_STARTED: 'notStarted',
+  ABSENT: 'absent',
+  MARKED_ABSENT: 'absent',
+  OFF: 'off',
+  HOLIDAY: 'off',
+}
+export const bucketOf = (state) => BUCKETS[state] ?? 'other'
+
+const TONE_OF = {
+  PRESENT: 'ok',
+  MARKED_PRESENT: 'ok',
+  WORKING: 'info',
+  LATE: 'warn',
+  LEFT_EARLY: 'warn',
+  NOT_ENDED: 'warn',
+  ABSENT: 'bad',
+  MARKED_ABSENT: 'bad',
+  NOT_STARTED: 'muted',
+  OFF: 'muted',
+  HOLIDAY: 'muted',
+}
+export const stateTone = (state) => TONE_OF[state] ?? 'muted'
+
+/** '8h 45m' between two times, or null. */
+export function hoursBetween(from, to) {
+  if (!from || !to) return null
+  const mins = Math.max(0, Math.round((new Date(to) - new Date(from)) / 60000))
+  return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`
+}

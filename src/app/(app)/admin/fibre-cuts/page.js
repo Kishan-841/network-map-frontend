@@ -1,52 +1,59 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiClient, getApiErrorMessage } from '@/lib/api-client'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
-import { Input, Select } from '@/components/ui/Input'
-import { CUT_STATUS, cutActions } from '@/lib/fiber-cuts'
+import { Textarea } from '@/components/ui/Input'
+import { SearchInput } from '@/components/ui/SearchInput'
+import { DataTable } from '@/components/ui/DataTable'
+import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, StatusPill, SummaryTile } from '@/components/field/FieldParts'
+import { IconHourglass, IconCamera, IconOkCircle, IconXCircle, IconScissors, IconLayers } from '@/components/ui/icons'
+import { CUT_STATUS, cutActions, matchCut } from '@/lib/fiber-cuts'
 
 /**
  * Fibre cut reports for the admin (spec docs/superpowers/specs/2026-11-27-technicians-04-fibre-cuts-design.md):
- * approve the before photo + details so the technician can add the after photo; reject with
- * a reason (it can be approved later).
+ * the cards count and filter; a row opens the report — before / after side by side — and
+ * approving lets the technician add the after photo. The repair never waits for you.
  */
-function Chip({ status }) {
+const when = (iso) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
+const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const FILTERS = [
+  { key: 'REPORTED', label: 'Waiting for you', icon: IconHourglass, tone: 'warn' },
+  { key: 'APPROVED', label: 'Waiting for after photo', icon: IconCamera, tone: 'info' },
+  { key: 'CLOSED', label: 'Closed', icon: IconOkCircle, tone: 'ok' },
+  { key: 'REJECTED', label: 'Rejected', icon: IconXCircle, tone: 'bad' },
+  { key: '', label: 'All reports', icon: IconLayers, tone: 'muted' },
+]
+
+function Pill({ status }) {
   const s = CUT_STATUS[status]
-  return s ? <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${s.chip}`}>{s.text}</span> : null
+  return s ? <StatusPill tone={s.tone}>{s.text}</StatusPill> : null
 }
 
-function Shot({ url, label }) {
-  return url ? (
-    <a href={url} target="_blank" rel="noreferrer">
-      {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link */}
-      <img src={url} alt={label} className="aspect-square w-full rounded-btn object-cover" />
-    </a>
-  ) : (
-    <div className="flex aspect-square items-center justify-center rounded-btn bg-line/40 text-xs text-faint">None yet</div>
-  )
-}
-
-function Detail({ id, onChanged }) {
+function CutDrawer({ id, onClose, onChanged }) {
   const [c, setC] = useState(null)
+  const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const load = useCallback(() => {
+  useEffect(() => {
     apiClient
       .get(`/fibre-cuts/${id}`)
       .then((res) => setC(res.data.data))
       .catch((err) => setError(getApiErrorMessage(err, 'Could not load the report')))
   }, [id])
-  useEffect(load, [load])
+
   const decide = async (action) => {
     setError(null)
-    if (action === 'reject' && !reason.trim()) return setError('Write why it is rejected.')
+    if (action === 'reject' && !reason.trim()) return setError('Write why — the technician sees it.')
     setBusy(true)
     try {
       const res = await apiClient.post(`/fibre-cuts/${id}/${action}`, action === 'reject' ? { reason: reason.trim() } : undefined)
       setC(res.data.data)
+      setRejecting(false)
       setReason('')
       onChanged()
     } catch (err) {
@@ -55,118 +62,183 @@ function Detail({ id, onChanged }) {
       setBusy(false)
     }
   }
-  if (!c) return <p className="text-sm text-muted">{error ?? 'Loading…'}</p>
-  const can = cutActions(c.status)
+
+  const can = c ? cutActions(c.status) : { approve: false, reject: false }
+  const footer =
+    c && (can.approve || can.reject) ? (
+      <div className="space-y-3">
+        {rejecting ? (
+          <Textarea id="cut-reason" label="Why is it rejected?" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} autoFocus />
+        ) : null}
+        {error ? <p className="text-sm text-bad">{error}</p> : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          {can.reject && !rejecting ? (
+            <Button variant="dangerGhost" onClick={() => setRejecting(true)}>
+              Reject
+            </Button>
+          ) : null}
+          {rejecting ? (
+            <>
+              <Button variant="ghost" onClick={() => setRejecting(false)}>
+                Cancel
+              </Button>
+              <Button variant="danger" loading={busy} onClick={() => decide('reject')}>
+                Reject report
+              </Button>
+            </>
+          ) : null}
+          {can.approve && !rejecting ? (
+            <Button loading={busy} onClick={() => decide('approve')}>
+              {c.status === 'REJECTED' ? 'Approve now' : 'Approve'}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    ) : null
+
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold">{c.routeName}</h2>
-          <p className="text-sm text-muted">
-            {c.zone.name}
-            {c.operator ? ` · ${c.operator.name}` : ''} · {c.coreCount} cores{c.fiber ? ` · on ${c.fiber.name}` : ' · route not on the map'}
-          </p>
-          <p className="text-xs text-muted">
-            Reported by {c.createdBy.name}
-            {c.reportedAt ? ` on ${new Date(c.reportedAt).toLocaleString('en-IN')}` : ''}
-            {c.decidedBy ? ` · decided by ${c.decidedBy.name}` : ''}
-          </p>
-        </div>
-        <Chip status={c.status} />
-      </div>
-      {c.details ? <p className="text-sm">{c.details}</p> : null}
-      {c.status === 'REJECTED' && c.rejectReason ? <p className="text-sm text-bad">Rejected: {c.rejectReason}</p> : null}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <p className="mb-1 text-xs text-muted">Before</p>
-          <Shot url={c.beforePhotoUrl} label="Before" />
-        </div>
-        <div>
-          <p className="mb-1 text-xs text-muted">After</p>
-          <Shot url={c.afterPhotoUrl} label="After" />
-          {c.afterNote ? <p className="mt-1 text-sm">{c.afterNote}</p> : null}
-        </div>
-      </div>
-      {can.approve || can.reject ? (
-        <div className="space-y-2 border-t border-line pt-3">
-          {can.reject ? <Input id="fc-reason" label="Reason (to reject)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /> : null}
-          {error ? <p className="text-sm text-bad">{error}</p> : null}
-          <div className="flex gap-2">
-            {can.approve ? (
-              <Button loading={busy} onClick={() => decide('approve')}>
-                Approve
-              </Button>
-            ) : null}
-            {can.reject ? (
-              <Button variant="dangerGhost" loading={busy} onClick={() => decide('reject')}>
-                Reject
-              </Button>
-            ) : null}
+    <SideDrawer
+      open
+      onClose={onClose}
+      title={c?.routeName ?? 'Fibre cut'}
+      subtitle={c ? `${c.zone.name}${c.operator ? `, ${c.operator.name}` : ''}` : null}
+      pill={c ? <Pill status={c.status} /> : null}
+      footer={footer}
+    >
+      {!c ? (
+        <p className="text-sm text-muted">{error ?? 'Loading…'}</p>
+      ) : (
+        <>
+          {c.status === 'REJECTED' && c.rejectReason ? (
+            <div className="rounded-btn bg-bad-tint px-4 py-3 text-sm text-bad">Rejected: {c.rejectReason}</div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-3">
+            <PhotoTile url={c.beforePhotoUrl} label="Before" caption={when(c.reportedAt)} />
+            <PhotoTile url={c.afterPhotoUrl} label="After" caption={when(c.closedAt)} empty={c.status === 'APPROVED' ? 'Technician adds it next' : 'After approval'} />
           </div>
-        </div>
-      ) : null}
-    </div>
+          <Panel title="Details">
+            <Facts
+              items={[
+                { label: 'Cores', value: `${c.coreCount} cores` },
+                { label: 'On our map', value: c.fiber ? c.fiber.name : 'No — typed route' },
+                { label: 'Reported by', value: c.createdBy.name },
+                { label: 'Decided by', value: c.decidedBy?.name },
+                { label: 'What happened', value: c.details, wide: true },
+                { label: 'What was done', value: c.afterNote, wide: true },
+              ]}
+            />
+          </Panel>
+          <Panel title="Timeline">
+            <ol className="space-y-2 text-sm">
+              {[
+                ['Reported', c.reportedAt],
+                [c.status === 'REJECTED' ? 'Rejected' : 'Approved', c.decidedAt],
+                ['Closed', c.closedAt],
+              ]
+                .filter(([, at]) => at)
+                .map(([label, at]) => (
+                  <li key={label} className="flex items-center gap-3">
+                    <span className="h-2 w-2 rounded-full bg-fiber" aria-hidden />
+                    <span className="w-24 text-muted">{label}</span>
+                    <span className="font-medium">{when(at)}</span>
+                  </li>
+                ))}
+            </ol>
+          </Panel>
+        </>
+      )}
+    </SideDrawer>
   )
 }
 
 export default function FibreCutsPage() {
-  const [status, setStatus] = useState('REPORTED')
-  const [result, setResult] = useState(null)
+  const [rows, setRows] = useState(null)
+  const [filter, setFilter] = useState('REPORTED')
+  const [q, setQ] = useState('')
   const [open, setOpen] = useState(null)
-  const [tick, setTick] = useState(0)
-  const key = `${status}|${tick}`
-  const rows = result?.key === key ? result.rows : null
-  useEffect(() => {
-    let alive = true
+  const [error, setError] = useState(null)
+  const load = useCallback(() => {
     apiClient
-      .get('/fibre-cuts', { params: status ? { status } : {} })
-      .then((res) => alive && setResult({ key, rows: res.data.data.rows }))
-      .catch(() => alive && setResult({ key, rows: [] }))
-    return () => {
-      alive = false
-    }
-  }, [key, status])
+      .get('/fibre-cuts')
+      .then((res) => setRows(res.data.data.rows))
+      .catch((err) => setError(getApiErrorMessage(err, 'Could not load fibre cuts')))
+  }, [])
+  useEffect(load, [load])
+
+  const counts = useMemo(() => {
+    const c = { '': rows?.length ?? 0 }
+    for (const r of rows ?? []) c[r.status] = (c[r.status] ?? 0) + 1
+    return c
+  }, [rows])
+  const shown = useMemo(() => (rows ?? []).filter((r) => (!filter || r.status === filter) && matchCut(r, q)), [rows, filter, q])
+
+  const columns = [
+    {
+      key: 'route',
+      header: 'Route',
+      render: (c) => (
+        <div className="min-w-0">
+          <p className="truncate font-bold">{c.routeName}</p>
+          <p className="text-xs text-muted">{c.fiber ? 'On our map' : 'Typed route'}</p>
+        </div>
+      ),
+    },
+    { key: 'zone', header: 'Zone', render: (c) => <span className="text-sm">{c.zone.name}</span> },
+    { key: 'cores', header: 'Cores', render: (c) => <span className="tabular-nums">{c.coreCount}</span> },
+    {
+      key: 'by',
+      header: 'Reported',
+      render: (c) => (
+        <div>
+          <p className="text-sm">{c.createdBy.name}</p>
+          <p className="text-xs text-muted">{day(c.createdAt)}</p>
+        </div>
+      ),
+    },
+    { key: 'status', header: 'Status', render: (c) => <Pill status={c.status} /> },
+  ]
+  const card = (c) => (
+    <button type="button" onClick={() => setOpen(c.id)} className="block w-full rounded-card bg-card p-4 text-left shadow-soft">
+      <div className="flex items-start justify-between gap-3">
+        <p className="font-bold">{c.routeName}</p>
+        <Pill status={c.status} />
+      </div>
+      <p className="mt-1 text-sm text-muted">
+        {c.zone.name}, {c.coreCount} cores
+      </p>
+      <p className="mt-2 text-xs text-faint">
+        {c.createdBy.name}, {day(c.createdAt)}
+      </p>
+    </button>
+  )
+
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Fibre cuts" sub="Before photo + details → your approval → after photo · the repair never waits" />
-      <div className="mb-4 flex flex-wrap items-end gap-3">
-        <Select id="fc-status" label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">All</option>
-          {Object.entries(CUT_STATUS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v.text}
-            </option>
-          ))}
-        </Select>
+      <PageHeader title="Fibre cuts" sub="Approve a report so the technician can add the after photo. The repair doesn't wait for you." />
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+        {FILTERS.map((f) => (
+          <SummaryTile key={f.key || 'all'} icon={f.icon} tone={f.tone} label={f.label} value={rows ? (counts[f.key] ?? 0) : null} active={filter === f.key} onClick={() => setFilter(f.key)} />
+        ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="rounded-card bg-card shadow-soft">
-          {!rows ? (
-            <p className="p-4 text-sm text-muted">Loading…</p>
-          ) : rows.length === 0 ? (
-            <p className="p-4 text-sm text-muted">No reports.</p>
-          ) : (
-            <ul className="divide-y divide-line/60">
-              {rows.map((c) => (
-                <li key={c.id}>
-                  <button type="button" onClick={() => setOpen(c.id)} className={`flex w-full items-center justify-between gap-2 px-4 py-3 text-left hover:bg-line/30 ${open === c.id ? 'bg-line/40' : ''}`}>
-                    <span>
-                      <span className="block font-bold">{c.routeName}</span>
-                      <span className="text-xs text-muted">
-                        {c.zone.name} · {c.coreCount} cores · {c.createdBy.name} · {new Date(c.createdAt).toLocaleDateString('en-IN')}
-                      </span>
-                    </span>
-                    <Chip status={c.status} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="rounded-card bg-card p-4 shadow-soft">
-          {open ? <Detail key={open} id={open} onChanged={() => setTick((t) => t + 1)} /> : <p className="text-sm text-muted">Choose a report.</p>}
-        </div>
+      <div className="mb-4 max-w-md">
+        <SearchInput value={q} onChange={setQ} placeholder="Search route, zone or technician" />
       </div>
+      {error ? <p className="mb-3 text-sm text-bad">{error}</p> : null}
+      <DataTable
+        columns={columns}
+        rows={shown}
+        loading={!rows}
+        onRowClick={(c) => setOpen(c.id)}
+        renderCard={card}
+        emptyState={
+          <EmptyBox
+            icon={IconScissors}
+            title={filter === 'REPORTED' ? 'Nothing waiting for you' : 'No fibre cuts here'}
+            body={filter === 'REPORTED' ? 'New reports from technicians appear here for approval.' : 'Try another card or clear the search.'}
+          />
+        }
+      />
+      {open ? <CutDrawer id={open} onClose={() => setOpen(null)} onChanged={load} /> : null}
     </div>
   )
 }
