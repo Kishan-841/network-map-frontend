@@ -17,6 +17,7 @@ export {
   Image as IconImage,
   CircleX as IconXCircle,
   Server as IconServer,
+  Zap as IconZap,
   ClipboardList as IconTeamPlan,
   House as IconHome,
   Triangle as IconTriangle,

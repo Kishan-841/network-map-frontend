@@ -3,6 +3,7 @@ import {
   IconLayers,
   IconPin,
   IconNavigate,
+  IconZap,
   IconBuildings,
   IconUser,
   IconUsers,
@@ -69,6 +70,7 @@ export const NAV_GROUPS = [
       { href: '/admin/attendance', label: 'Attendance', icon: IconTeamPlan },
       { href: '/admin/pop-maintenance', label: 'POP maintenance', icon: IconHome },
       { href: '/admin/fibre-cuts', label: 'Fibre cuts', icon: IconNavigate },
+      { href: '/admin/power-jobs', label: 'Power jobs', icon: IconZap },
       { href: '/admin/app-releases', label: 'App releases', icon: IconSmartphone },
       { href: '/admin/system-logs', label: 'System logs', icon: IconLogs },
     ],
@@ -102,6 +104,7 @@ const SUBTITLES = {
   '/admin/attendance': 'Start / end day, off days',
   '/admin/pop-maintenance': 'Monthly before / after photos',
   '/admin/fibre-cuts': 'Approve cut reports',
+  '/admin/power-jobs': 'Building before / after + monthly report',
   '/admin/app-releases': 'Partner app versions',
   '/admin/system-logs': 'Audit trail',
 }

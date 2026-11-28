@@ -9,6 +9,7 @@ vi.mock('@/components/ui/icons', () =>
       'IconLayers',
       'IconPin',
       'IconNavigate',
+      'IconZap',
       'IconBuildings',
       'IconUser',
       'IconUsers',
