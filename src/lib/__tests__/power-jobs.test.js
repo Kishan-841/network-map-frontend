@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { POWER_STATUS, materialsText, matchJob, gainText } from '../power-jobs'
+import { POWER_STATUS, materialsText, matchJob, gainText, groupMaterials } from '../power-jobs'
 
 // Admin Power jobs page (spec docs/superpowers/specs/2026-11-28-technicians-06-power-jobs-design.md).
 const CAT = [
@@ -32,5 +32,25 @@ describe('power job helpers', () => {
     expect(matchJob(j, 'morya')).toBe(true)
     expect(matchJob(j, 'RAVI')).toBe(true)
     expect(matchJob(j, 'nope')).toBe(false)
+  })
+})
+
+describe('groupMaterials', () => {
+  const cat = [
+    { key: 'C1', label: 'Jumbo closure', short: 'Jumbo', group: 'Closure' },
+    { key: 'S1', label: 'Splitter S1 1:8', short: 'S1 1:8', group: 'Splitter' },
+    { key: 'F1', label: 'Fibre in · Main SF · 4F', short: 'Main SF · 4F', group: 'Fibre in' },
+    { key: 'S2', label: 'Splitter S2 1:4', short: 'S2 1:4', group: 'Splitter' },
+  ]
+  it('groups a { key: qty } total by type, in catalogue order, with plural titles', () => {
+    expect(groupMaterials({ S2: 1, F1: 2, C1: 1, S1: 3 }, cat)).toEqual([
+      { group: 'Closure', title: 'Closures', items: [{ key: 'C1', label: 'Jumbo', qty: 1 }] },
+      { group: 'Splitter', title: 'Splitters', items: [{ key: 'S1', label: 'S1 1:8', qty: 3 }, { key: 'S2', label: 'S2 1:4', qty: 1 }] },
+      { group: 'Fibre in', title: 'Fibre in', items: [{ key: 'F1', label: 'Main SF · 4F', qty: 2 }] },
+    ])
+  })
+  it('works on a list too; unknown keys land under Other; empty gives nothing', () => {
+    expect(groupMaterials([{ key: 'OLD', qty: 1 }], cat)).toEqual([{ group: 'Other', title: 'Other', items: [{ key: 'OLD', label: 'OLD', qty: 1 }] }])
+    expect(groupMaterials({}, cat)).toEqual([])
   })
 })

@@ -6,9 +6,9 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { DataTable } from '@/components/ui/DataTable'
-import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, SkeletonRows, StatusPill, SummaryTile } from '@/components/field/FieldParts'
-import { IconChevronLeft, IconChevronRight, IconHourglass, IconLayers, IconOkCircle, IconUsers, IconZap, IconTeamPlan } from '@/components/ui/icons'
-import { POWER_STATUS, gainText, matchJob, materialsText } from '@/lib/power-jobs'
+import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, SkeletonRows, StatusPill, SummaryTile, TONES } from '@/components/field/FieldParts'
+import { IconBuildings, IconChevronLeft, IconChevronRight, IconHourglass, IconLayers, IconOkCircle, IconUsers, IconZap, IconTeamPlan } from '@/components/ui/icons'
+import { POWER_STATUS, gainText, groupMaterials, matchJob, materialsText } from '@/lib/power-jobs'
 import { istMonth, shiftMonth } from '@/lib/attendance'
 
 /**
@@ -125,13 +125,11 @@ function JobDrawer({ id, catalogue, onClose, onChanged }) {
               {gainText(j.beforeCustomers, j.afterCustomers) ? <span className="text-sm text-muted">{gainText(j.beforeCustomers, j.afterCustomers)} customers</span> : null}
             </div>
           </Panel>
-          <Panel title="Materials">
-            <Facts
-              items={[
-                { label: 'There before', value: materialsText(j.beforeMaterials, catalogue), wide: true },
-                { label: 'Added', value: j.status === 'DONE' ? materialsText(j.afterMaterials, catalogue) : 'After part not added yet', wide: true },
-              ]}
-            />
+          <Panel title="Materials there before">
+            <MaterialGroups materials={j.beforeMaterials} catalogue={catalogue} empty="None" />
+          </Panel>
+          <Panel title="Materials added">
+            <MaterialGroups materials={j.afterMaterials} catalogue={catalogue} empty={j.status === 'DONE' ? 'None' : 'After part not added yet'} />
           </Panel>
           <Panel title="Details">
             <Facts
@@ -258,103 +256,209 @@ function JobsView({ month, catalogue }) {
   )
 }
 
-function ReportTable({ title, rows, catalogue, first }) {
+function Tile({ icon: Icon, tone, value, label, sub }) {
   return (
-    <Panel title={title}>
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted">Nothing this month.</p>
-      ) : (
-        <div className="-mx-1 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
-                <th className="px-1 py-2 font-medium">{first}</th>
-                <th className="px-1 py-2 text-right font-medium">Jobs</th>
-                <th className="px-1 py-2 text-right font-medium">Done</th>
-                <th className="px-1 py-2 text-right font-medium">Open</th>
-                <th className="px-1 py-2 font-medium">Customers</th>
-                <th className="px-1 py-2 font-medium">Materials added</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id ?? r.name} className="border-b border-line/60 last:border-0">
-                  <td className="px-1 py-2.5 font-medium">{r.name}</td>
-                  <td className="px-1 py-2.5 text-right tabular-nums">{r.jobs}</td>
-                  <td className="px-1 py-2.5 text-right tabular-nums">{r.done}</td>
-                  <td className={`px-1 py-2.5 text-right tabular-nums ${r.open ? 'text-warn' : ''}`}>{r.open}</td>
-                  <td className="px-1 py-2.5">
-                    <Customers before={r.customersBefore} after={r.done ? r.customersAfter : null} />
-                  </td>
-                  <td className="px-1 py-2.5 text-muted">{materialsText(r.materials, catalogue)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+    <div className="flex items-center gap-3 rounded-card bg-card p-4 shadow-soft">
+      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${TONES[tone].tint}`}>
+        <Icon className="h-5 w-5" strokeWidth={1.8} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-2xl font-bold tabular-nums leading-tight tracking-tight">{value}</span>
+        <span className="block truncate text-sm text-muted">{label}</span>
+        {sub ? <span className="block truncate text-xs text-faint">{sub}</span> : null}
+      </span>
+    </div>
+  )
+}
+
+/** Materials grouped by type: a muted type name, then "name ×qty" chips. */
+function MaterialGroups({ materials, catalogue, empty = 'Nothing added yet', columns }) {
+  const groups = groupMaterials(materials, catalogue)
+  if (!groups.length) return <p className="text-sm text-muted">{empty}</p>
+  return (
+    <div className={columns ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-5' : 'space-y-2'}>
+      {groups.map((g) => (
+        <div key={g.group} className={columns ? 'min-w-0' : 'flex flex-wrap items-baseline gap-x-3 gap-y-1.5'}>
+          <p className={`text-xs font-medium uppercase tracking-wide text-muted ${columns ? 'mb-2' : 'w-20 shrink-0'}`}>{g.title}</p>
+          <div className={columns ? 'space-y-1.5' : 'flex flex-wrap gap-1.5'}>
+            {g.items.map((it) => (
+              <span key={it.key} className={`items-center gap-2 rounded-full bg-line/50 px-2.5 py-1 text-sm ${columns ? 'flex w-fit' : 'inline-flex'}`}>
+                {it.label}
+                <span className="font-bold tabular-nums">×{it.qty}</span>
+              </span>
+            ))}
+          </div>
         </div>
-      )}
+      ))}
+    </div>
+  )
+}
+
+/** One building's month: customers, materials added, who worked, and each job (opens the drawer). */
+function BuildingCard({ b, catalogue, onOpen }) {
+  const gain = gainText(b.customersBefore, b.customersAfter)
+  return (
+    <article className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-soft">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="truncate text-lg font-bold">{b.name}</h3>
+          <p className="truncate text-sm text-muted">
+            {b.zone?.name ?? '—'}
+            {b.operator ? ` · ${b.operator.name}` : ''}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-xl font-bold tabular-nums">
+            {b.customersBefore} → {b.customersAfter ?? '…'}
+          </p>
+          <p className="text-xs text-muted">
+            customers{gain && gain !== '±0' ? <span className={`ml-1.5 font-medium ${gain.startsWith('+') ? 'text-ok' : 'text-bad'}`}>{gain}</span> : null}
+          </p>
+        </div>
+      </header>
+      <div className="border-t border-line pt-4">
+        <p className="mb-2 text-sm font-medium">Materials added</p>
+        <MaterialGroups materials={b.materials} catalogue={catalogue} empty={b.done ? 'None' : 'Added when the job is finished'} />
+      </div>
+      <footer className="mt-auto flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <span className="mr-auto text-sm text-muted">{b.people.join(', ')}</span>
+        {b.jobList.map((j) => (
+          <button
+            key={j.id}
+            type="button"
+            onClick={() => onOpen(j.id)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-xs font-medium transition-colors hover:border-fiber hover:text-fiber"
+            title="Open this job"
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${TONES[POWER_STATUS[j.status]?.tone ?? 'muted'].dot}`} aria-hidden />
+            {day(j.at)}
+            {j.status === 'OPEN' ? ' · open' : ''}
+          </button>
+        ))}
+      </footer>
+    </article>
+  )
+}
+
+const SUMMARY_TABS = [
+  { key: 'byPerson', label: 'Person' },
+  { key: 'byZone', label: 'Zone' },
+  { key: 'byOperator', label: 'Operator' },
+]
+
+function Summary({ report }) {
+  const [by, setBy] = useState('byPerson')
+  const rows = report[by] ?? []
+  return (
+    <Panel
+      title="Summary"
+      action={
+        <div className="flex gap-1 rounded-btn bg-line/40 p-1">
+          {SUMMARY_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setBy(t.key)}
+              aria-pressed={by === t.key}
+              className={`rounded-[10px] px-3 py-1 text-sm font-medium transition-colors ${by === t.key ? 'bg-card text-ink shadow-soft' : 'text-muted hover:text-ink'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <div className="-mx-1 overflow-x-auto">
+        <table className="w-full min-w-[420px] text-left text-sm">
+          <thead>
+            <tr className="border-b border-line text-xs uppercase tracking-wide text-muted">
+              <th className="px-1 py-2 font-medium">{SUMMARY_TABS.find((t) => t.key === by).label}</th>
+              <th className="px-1 py-2 text-right font-medium">Jobs</th>
+              <th className="px-1 py-2 text-right font-medium">Done</th>
+              <th className="px-1 py-2 text-right font-medium">Open</th>
+              <th className="px-1 py-2 text-right font-medium">Customers</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id ?? r.name} className="border-b border-line/60 last:border-0">
+                <td className="px-1 py-2.5 font-medium">{r.name}</td>
+                <td className="px-1 py-2.5 text-right tabular-nums">{r.jobs}</td>
+                <td className="px-1 py-2.5 text-right tabular-nums">{r.done}</td>
+                <td className={`px-1 py-2.5 text-right tabular-nums ${r.open ? 'text-warn' : ''}`}>{r.open}</td>
+                <td className="px-1 py-2.5 text-right">
+                  <Customers before={r.customersBefore} after={r.done ? r.customersAfter : null} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Panel>
   )
 }
 
 function ReportView({ month, catalogue }) {
   const [result, setResult] = useState(null)
-  const report = result?.month === month ? result.data : null
-  const error = result?.month === month ? result.error : null
+  const [tick, setTick] = useState(0)
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(null)
+  const key = `${month}|${tick}`
+  const report = result?.key === key ? result.data : null
+  const error = result?.key === key ? result.error : null
   useEffect(() => {
     let alive = true
     apiClient
       .get('/power-jobs/report', { params: { month } })
-      .then((res) => alive && setResult({ month, data: res.data.data }))
-      .catch((err) => alive && setResult({ month, data: null, error: getApiErrorMessage(err, 'Could not load the report') }))
+      .then((res) => alive && setResult({ key, data: res.data.data }))
+      .catch((err) => alive && setResult({ key, data: null, error: getApiErrorMessage(err, 'Could not load the report') }))
     return () => {
       alive = false
     }
-  }, [month])
+  }, [key, month])
+  const buildings = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return (report?.byBuilding ?? []).filter((b) => !t || [b.name, b.zone?.name, b.operator?.name, ...b.people].some((v) => v && v.toLowerCase().includes(t)))
+  }, [report, q])
 
   if (error) return <p className="text-sm text-bad">{error}</p>
   if (!report) return <SkeletonRows rows={6} />
   const t = report.totals
   if (!t.jobs) return <EmptyBox icon={IconTeamPlan} title={`Nothing in ${monthTitle(month)}`} body="The report counts the jobs saved in this month." />
+  const gained = gainText(t.customersBefore, t.customersAfter)
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          ['Jobs', t.jobs, IconLayers, 'info'],
-          ['Done', t.done, IconOkCircle, 'ok'],
-          ['Open', t.open, IconHourglass, 'warn'],
-          ['Customers (done jobs)', `${t.customersBefore} → ${t.customersAfter}`, IconUsers, 'ok'],
-        ].map(([label, value, Icon, tone]) => (
-          <div key={label} className="flex items-center gap-3 rounded-card bg-card p-4 shadow-soft">
-            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${tone === 'ok' ? 'bg-ok-tint text-ok' : tone === 'warn' ? 'bg-warn-tint text-warn' : 'bg-fiber-tint text-fiber'}`}>
-              <Icon className="h-5 w-5" strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-2xl font-bold tabular-nums leading-tight tracking-tight">{value}</span>
-              <span className="block truncate text-sm text-muted">{label}</span>
-            </span>
-          </div>
-        ))}
+        <Tile icon={IconBuildings} tone="info" value={report.byBuilding.length} label="Buildings worked on" />
+        <Tile icon={IconOkCircle} tone="ok" value={t.done} label="Jobs finished" sub={`of ${t.jobs}`} />
+        <Tile icon={IconHourglass} tone="warn" value={t.open} label="Still open" sub="after part to add" />
+        <Tile icon={IconUsers} tone="ok" value={gained || '—'} label="Customers gained" sub={`${t.customersBefore} → ${t.customersAfter} in finished jobs`} />
       </div>
       <Panel title="Materials added this month">
-        {Object.keys(t.materials).length === 0 ? (
-          <p className="text-sm text-muted">None yet — counted from finished jobs.</p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {Object.entries(t.materials)
-              .sort((a, b) => b[1] - a[1])
-              .map(([key, qty]) => (
-                <span key={key} className="inline-flex items-center gap-2 rounded-full bg-line/50 px-3 py-1.5 text-sm">
-                  <span className="font-bold tabular-nums">{qty}</span>
-                  {catalogue?.find((m) => m.key === key)?.label ?? key}
-                </span>
-              ))}
-          </div>
-        )}
+        <MaterialGroups materials={t.materials} catalogue={catalogue} empty="None yet — counted from finished jobs." columns />
       </Panel>
-      <ReportTable title="By person" first="Person" rows={report.byPerson} catalogue={catalogue} />
-      <ReportTable title="By zone" first="Zone" rows={report.byZone} catalogue={catalogue} />
-      <ReportTable title="By operator" first="Operator" rows={report.byOperator} catalogue={catalogue} />
+      <section>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Buildings</h2>
+            <p className="text-sm text-muted">What was done in each building this month. Click a date to open that job.</p>
+          </div>
+          <div className="w-full max-w-xs">
+            <SearchInput value={q} onChange={setQ} placeholder="Search building, zone, person" />
+          </div>
+        </div>
+        {buildings.length ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {buildings.map((b) => (
+              <BuildingCard key={b.id ?? b.name} b={b} catalogue={catalogue} onOpen={setOpen} />
+            ))}
+          </div>
+        ) : (
+          <EmptyBox icon={IconBuildings} title="No building matches" body="Clear the search to see them all." />
+        )}
+      </section>
+      <Summary report={report} />
+      {open ? <JobDrawer id={open} catalogue={catalogue} onClose={() => setOpen(null)} onChanged={() => setTick((n) => n + 1)} /> : null}
     </div>
   )
 }

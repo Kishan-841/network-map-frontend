@@ -24,3 +24,21 @@ export function matchJob(j, q) {
   if (!t) return true
   return [j.buildingName, j.zone?.name, j.operator?.name, j.createdBy?.name].some((v) => v && v.toLowerCase().includes(t))
 }
+
+const PLURAL = { Closure: 'Closures', Cassette: 'Cassettes', Splitter: 'Splitters' }
+
+/** Materials grouped by type (Closures, Cassettes, Splitters, Fibre in, Fibre out), catalogue order. */
+export function groupMaterials(materials, catalogue) {
+  const qty = new Map((Array.isArray(materials) ? materials.map((m) => [m.key, m.qty]) : Object.entries(materials ?? {})))
+  const out = []
+  for (const m of catalogue ?? []) {
+    if (!qty.has(m.key)) continue
+    let g = out.find((x) => x.group === m.group)
+    if (!g) out.push((g = { group: m.group, title: PLURAL[m.group] ?? m.group, items: [] }))
+    g.items.push({ key: m.key, label: m.short ?? m.label, qty: qty.get(m.key) })
+  }
+  const known = new Set((catalogue ?? []).map((m) => m.key))
+  const other = [...qty].filter(([k]) => !known.has(k)).map(([key, q]) => ({ key, label: key, qty: q }))
+  if (other.length) out.push({ group: 'Other', title: 'Other', items: other })
+  return out
+}
