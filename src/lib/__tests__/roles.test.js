@@ -10,6 +10,7 @@ import {
   canEditFiberItem,
   fiberNavFor,
   homePathFor,
+  canSeeFieldToday,
   isForbiddenPath,
   canApprovePartners,
   mayOpenAdminPath,
@@ -335,9 +336,19 @@ describe('technicians and area heads on the web', () => {
     expect(ROLE_LABELS.TECHNICIAN).toBe('Technician')
     expect(ROLE_LABELS.AREA_HEAD).toBe('Area head')
   })
-  it('land on their profile — their workspace is the staff app', () => {
+  it('a technician lands on their profile; an area head on Today (30 Nov 2026)', () => {
     expect(homePathFor('TECHNICIAN')).toBe('/profile')
-    expect(homePathFor('AREA_HEAD')).toBe('/profile')
+    expect(homePathFor('AREA_HEAD')).toBe('/today')
+  })
+  it('Today is the admin\'s and the area heads\' only', () => {
+    expect(isForbiddenPath('ADMIN', '/today', { role: 'ADMIN' })).toBe(false)
+    expect(isForbiddenPath('AREA_HEAD', '/today', { role: 'AREA_HEAD' })).toBe(false)
+    for (const role of ['TECHNICIAN', 'SURVEYOR', 'MANAGER', 'SUPERVISOR', 'SALES_MANAGER', 'TEAM_LEADER', 'ACCOUNTS', 'PARTNER_MANAGER']) {
+      expect(isForbiddenPath(role, '/today', { role }), role).toBe(true)
+    }
+    expect(canSeeFieldToday('ADMIN')).toBe(true)
+    expect(canSeeFieldToday('AREA_HEAD')).toBe(true)
+    expect(canSeeFieldToday('TECHNICIAN')).toBe(false)
   })
   it('reach only /profile (an allow-list, so new pages stay closed)', () => {
     for (const role of ['TECHNICIAN', 'AREA_HEAD']) {

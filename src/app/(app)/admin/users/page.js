@@ -8,7 +8,9 @@ import { Input, Select } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { DataTable } from '@/components/ui/DataTable'
 import { ZoneMultiSelect } from '@/components/admin/ZoneMultiSelect'
-import { invalidateUsers } from '@/hooks/useUsers'
+import { invalidateUsers, useUsers } from '@/hooks/useUsers'
+import { teamIndex } from '@/lib/area-heads'
+import { AreaHeadTeamDrawer } from '@/components/admin/AreaHeadTeamDrawer'
 import { ROLE_LABELS, SALES_ROLES, isZoneManager } from '@/lib/roles'
 import {
   managerZonesStatus,
@@ -448,6 +450,9 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  // Area heads (owner, 30 Nov 2026): a technician shows its head; a head shows its team.
+  const [headFilter, setHeadFilter] = useState('')
+  const [teamOf, setTeamOf] = useState(null)
   const [page, setPage] = useState(1)
   const [refreshTick, setRefreshTick] = useState(0)
   // { key, data } — loading derived from key mismatch, so effects never
@@ -497,9 +502,11 @@ export default function AdminUsersPage() {
     }
   }, [paramsKey])
 
-  const loading = result?.key !== paramsKey
-  const users = result?.data?.items ?? null
-  const pagination = result?.data
+  const { users: directory } = useUsers(isAdmin)
+  const teams = useMemo(() => teamIndex(directory), [directory])
+  const loading = headFilter ? !directory : result?.key !== paramsKey
+  const users = headFilter ? teams.teamOf(headFilter) : (result?.data?.items ?? null)
+  const pagination = !headFilter && result?.data
     ? { page: result.data.page, totalPages: result.data.totalPages, total: result.data.total }
     : null
   const listError = !loading && result?.error ? result.error : null
@@ -526,6 +533,24 @@ export default function AdminUsersPage() {
   const youTag = (u) =>
     u.id === currentUser?.id && <span className="ml-1.5 text-xs font-normal text-faint">(you)</span>
 
+  // A technician's area head; an area head's team size with a link to the team.
+  const teamLine = (u) => {
+    if (!isAdmin) return null
+    if (u.role === 'TECHNICIAN') {
+      const head = teams.headOf(u.id)
+      return <p className="mt-0.5 truncate text-xs font-normal text-muted">Area head: {head ? <span className="font-medium text-ink">{head.name}</span> : <span className="text-bad">none</span>}</p>
+    }
+    if (u.role === 'AREA_HEAD') {
+      const n = teams.teamOf(u.id).length
+      return (
+        <button type="button" onClick={() => setTeamOf(u)} className="mt-1 inline-flex items-center gap-1 rounded-full bg-fiber-tint px-2.5 py-0.5 text-xs font-medium text-fiber hover:underline">
+          {n} technician{n === 1 ? '' : 's'} · View team
+        </button>
+      )
+    }
+    return null
+  }
+
   const columns = [
     {
       key: 'user',
@@ -545,6 +570,7 @@ export default function AdminUsersPage() {
               Zones: {zoneSummary(u.assignedZones)}
             </p>
           )}
+          {teamLine(u)}
         </div>
       ),
     },
@@ -590,6 +616,7 @@ export default function AdminUsersPage() {
               Zones: {zoneSummary(u.assignedZones)}
             </p>
           )}
+          {teamLine(u)}
         </div>
         {!isManager && <RoleBadge role={u.role} />}
       </div>
@@ -676,7 +703,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      <div className={`mb-4 grid grid-cols-1 gap-3 ${isAdmin ? 'sm:grid-cols-3' : ''}`}>
+      <div className={`mb-4 grid grid-cols-1 gap-3 ${isAdmin ? (teams.areaHeads.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3') : ''}`}>
         <div className={isAdmin ? 'sm:col-span-2' : ''}>
           <Input
             id="u-search"
@@ -688,6 +715,24 @@ export default function AdminUsersPage() {
             }}
           />
         </div>
+        {isAdmin && teams.areaHeads.length > 0 && (
+          <Select
+            id="u-head-filter"
+            aria-label="Area head"
+            value={headFilter}
+            onChange={(e) => {
+              setHeadFilter(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="">All area heads</option>
+            {teams.areaHeads.map((h) => (
+              <option key={h.id} value={h.id}>
+                {`${h.name} — technicians`}
+              </option>
+            ))}
+          </Select>
+        )}
         {isAdmin && (
           <Select
             id="u-role-filter"
@@ -741,6 +786,7 @@ export default function AdminUsersPage() {
         <BulkAssignZonesModal onClose={() => setBulkAssignOpen(false)} onAssigned={refresh} />
       )}
       {importOpen && <ImportUsersModal onClose={() => setImportOpen(false)} onImported={refresh} />}
+      {teamOf && <AreaHeadTeamDrawer head={teamOf} team={teams.teamOf(teamOf.id)} onClose={() => setTeamOf(null)} />}
     </main>
   )
 }

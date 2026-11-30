@@ -25,6 +25,8 @@ export const ROLE_LABELS = {
  * head the fibre editor, which the API lets them use).
  */
 export const isFieldTech = (role) => role === 'AREA_HEAD' || role === 'TECHNICIAN'
+/** The web Today page (30 Nov 2026): the admin's whole company, an area head's own team. */
+export const canSeeFieldToday = (role) => role === 'ADMIN' || role === 'AREA_HEAD'
 
 export const isPermissionExecutive = (role) => role === 'PERMISSION_EXECUTIVE'
 
@@ -250,8 +252,10 @@ export const homePathFor = (role) =>
               ? '/sales'
               : isPermissionExecutive(role)
                 ? '/societies'
-                : isFieldTech(role)
-                  ? '/profile'
+                : role === 'AREA_HEAD'
+                  ? '/today'
+                  : isFieldTech(role)
+                    ? '/profile'
                   : '/dashboard'
 
 /** Route prefixes each role must never reach. */
@@ -286,9 +290,12 @@ const ACCOUNTS_ALLOWED = ['/payouts', '/profile']
 const SALES_ALLOWED = ['/sales', '/profile']
 /** A permission executive reaches only their society capture + profile. */
 const PERMISSION_ALLOWED = ['/societies', '/profile']
-/** Technicians and area heads: their profile on the web (they work in the app). */
+/** Technicians: their profile on the web (they work in the app). Area heads also get Today. */
 const FIELD_TECH_ALLOWED = ['/profile']
+const AREA_HEAD_ALLOWED = ['/today', '/profile']
 export const isForbiddenPath = (role, pathname, user) => {
+  // Today: admin + area heads only, whatever other rule a role falls under.
+  if (pathname === '/today' || pathname.startsWith('/today/')) return !canSeeFieldToday(role)
   // Society permissions are the permission executive's (their own) and the
   // admin's (everyone's, read + visit updates — the admin does not add one:
   // an admin's POST /buildings makes a coverage building). Nobody else.
@@ -318,6 +325,7 @@ export const isForbiddenPath = (role, pathname, user) => {
     return !allowed.some((p) => pathname.startsWith(p))
   }
   // Allow-list: technicians and area heads reach only their profile.
+  if (role === 'AREA_HEAD') return !AREA_HEAD_ALLOWED.some((p) => pathname.startsWith(p))
   if (isFieldTech(role)) return !FIELD_TECH_ALLOWED.some((p) => pathname.startsWith(p))
   // Allow-list: a permission executive reaches only /societies and /profile.
   if (isPermissionExecutive(role)) return !PERMISSION_ALLOWED.some((p) => pathname.startsWith(p))
