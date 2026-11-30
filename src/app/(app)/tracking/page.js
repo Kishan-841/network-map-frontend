@@ -7,7 +7,8 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { EmptyBox, SkeletonRows } from '@/components/field/FieldParts'
 import TrackingMap from '@/components/tracking/TrackingMap'
-import { IconArrowLeft, IconChevronLeft, IconChevronRight, IconPin, IconRefresh, IconUsers, IconWarn } from '@/components/ui/icons'
+import { PersonSearchSelect } from '@/components/tracking/PersonSearchSelect'
+import { IconChevronLeft, IconChevronRight, IconPin, IconRefresh, IconUsers, IconWarn } from '@/components/ui/icons'
 import { agoText, isStale, kmText, timeline } from '@/lib/tracking-view'
 import { istToday } from '@/lib/attendance'
 
@@ -100,32 +101,20 @@ function TeamList({ rows, now, onPick }) {
   )
 }
 
-function DayPanel({ day, setDay, result, focus, setFocus, onBack, name }) {
+function DayPanel({ day, result, focus, setFocus, name }) {
   const d = result?.data
   const items = useMemo(() => (d ? timeline(d.places, d.gaps) : []), [d])
   return (
     <div className="space-y-3">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-sm font-medium text-fiber hover:underline">
-        <IconArrowLeft className="h-4 w-4" /> All technicians
-      </button>
-      <div>
-        <h2 className="text-lg font-bold">{d?.user.name ?? name ?? 'Route'}</h2>
-        <div className="mt-2 flex items-center gap-1 rounded-btn bg-card p-1 shadow-soft">
-          <button type="button" onClick={() => setDay(shiftDay(day, -1))} className="btn btn-ghost btn-sm btn-square" aria-label="Previous day">
-            <IconChevronLeft className="h-4 w-4" />
-          </button>
-          <span className="flex-1 text-center text-sm font-bold">{day === istToday() ? `Today · ${dayTitle(day)}` : dayTitle(day)}</span>
-          <button type="button" onClick={() => setDay(shiftDay(day, 1))} disabled={day >= istToday()} className="btn btn-ghost btn-sm btn-square" aria-label="Next day">
-            <IconChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <h2 className="text-lg font-bold">
+        {d?.user.name ?? name ?? 'Route'} <span className="font-normal text-muted">· {day === istToday() ? 'today' : dayTitle(day)}</span>
+      </h2>
       {result?.error ? (
         <p className="text-sm text-bad">{result.error}</p>
       ) : !d ? (
         <SkeletonRows rows={4} />
       ) : d.places.length === 0 ? (
-        <EmptyBox icon={IconPin} title="No locations on this day" body="Points come in every 15 minutes between Start day and End day." />
+        <EmptyBox icon={IconPin} title="No locations on this day" body="Points come in every 15 minutes between Start day and End day. Try another date." />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2">
@@ -177,11 +166,15 @@ export default function TrackingPage() {
   const result = useDay(picked, day)
   const rows = useMemo(() => team.data?.rows ?? [], [team.data])
   const now = team.at ?? null
+  // Picking a person keeps the chosen date; clearing goes back to the team view.
   const pick = useCallback((id) => {
     setPicked(id)
-    setDay(istToday())
     setFocus(null)
   }, [])
+  const people = useMemo(
+    () => rows.map((r) => ({ id: r.user.id, name: r.user.name, hint: r.last ? agoText(r.last.at, now ?? undefined) : 'no location yet', stale: isStale(r.last?.at, now ?? undefined) })),
+    [rows, now],
+  )
   const pickedName = rows.find((r) => r.user.id === picked)?.user.name
 
   return (
@@ -202,22 +195,53 @@ export default function TrackingPage() {
       ) : rows.length === 0 ? (
         <EmptyBox icon={IconUsers} title="No technicians yet" body={role === 'ADMIN' ? 'Create technicians on Users.' : 'Technicians linked to you appear here.'} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
-          <div className="order-2 lg:order-1">
-            {picked ? (
-              <DayPanel day={day} setDay={setDay} result={result} focus={focus} setFocus={setFocus} onBack={() => setPicked(null)} name={pickedName} />
-            ) : (
-              <TeamList rows={rows} now={now} onPick={pick} />
-            )}
+        <>
+          {/* Pick a technician and a date → their route that day (owner, 30 Nov 2026). Nobody picked → the whole team now. */}
+          <div className="mb-4 grid gap-3 rounded-card bg-card p-4 shadow-soft md:grid-cols-[1fr_auto]">
+            <div>
+              <label htmlFor="person-search" className="mb-1.5 block text-sm font-medium">
+                Technician
+              </label>
+              <PersonSearchSelect people={people} value={picked} onChange={pick} placeholder={`Search ${rows.length} technician${rows.length === 1 ? '' : 's'}…`} />
+            </div>
+            <div>
+              <label htmlFor="track-date" className="mb-1.5 block text-sm font-medium">
+                Date
+              </label>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => setDay(shiftDay(day, -1))} disabled={!picked} className="btn btn-ghost btn-square h-12 min-h-12" aria-label="Previous day">
+                  <IconChevronLeft className="h-4 w-4" />
+                </button>
+                <input
+                  id="track-date"
+                  type="date"
+                  value={day}
+                  max={istToday()}
+                  disabled={!picked}
+                  onChange={(e) => e.target.value && setDay(e.target.value > istToday() ? istToday() : e.target.value)}
+                  className="h-12 rounded-btn border border-line bg-card px-3 text-[15px] outline-none focus:border-fiber disabled:opacity-50"
+                />
+                <button type="button" onClick={() => setDay(shiftDay(day, 1))} disabled={!picked || day >= istToday()} className="btn btn-ghost btn-square h-12 min-h-12" aria-label="Next day">
+                  <IconChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+            {!picked ? <p className="text-xs text-muted md:col-span-2">Showing everyone’s last location. Pick a technician to see their route on a date.</p> : null}
           </div>
-          <div className="order-1 lg:order-2">
-            {picked ? (
-              <TrackingMap places={result?.data?.places ?? []} focus={focus} fitKey={`day|${picked}|${day}|${result?.data ? 'ok' : ''}`} className="h-[360px] lg:h-[620px]" />
-            ) : (
-              <TrackingMap rows={rows} now={now} onPick={pick} fitKey="team" className="h-[360px] lg:h-[620px]" />
-            )}
+
+          <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+            <div className="order-2 lg:order-1">
+              {picked ? <DayPanel day={day} result={result} focus={focus} setFocus={setFocus} name={pickedName} /> : <TeamList rows={rows} now={now} onPick={pick} />}
+            </div>
+            <div className="order-1 lg:order-2">
+              {picked ? (
+                <TrackingMap places={result?.data?.places ?? []} focus={focus} fitKey={`day|${picked}|${day}|${result?.data ? 'ok' : ''}`} className="h-[360px] lg:h-[620px]" />
+              ) : (
+                <TrackingMap rows={rows} now={now} onPick={pick} fitKey="team" className="h-[360px] lg:h-[620px]" />
+              )}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   )
