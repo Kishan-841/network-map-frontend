@@ -152,6 +152,15 @@ export const canEditFiberItem = (user, record) => {
   const makerId = record?.createdBy?.id ?? record?.createdById
   return Boolean(user?.id && makerId && makerId === user.id)
 }
+/**
+ * Editing one FIBRE (owner, 30 Nov 2026): the admin, or whoever created it — and they still
+ * need fibre access. Mirrors backend fiber.service assertFiberOwner.
+ */
+export const canEditFiberRecord = (user, fiber) => {
+  if (user?.role === 'ADMIN') return true
+  const makerId = fiber?.createdBy?.id ?? fiber?.createdById
+  return canManageFiber(user) && Boolean(user?.id && makerId && makerId === user.id)
+}
 /** Which per-user ticks a role can hold at all — drives Assign accesses. */
 export const ACCESS_ROLES = {
   canManageFiber: FIBER_ACCESS_ROLES,

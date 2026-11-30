@@ -14,7 +14,7 @@ const fiberSearchText = (fiber) => [fiber.name, fiber.zone?.name]
 import { Button } from '@/components/ui/Button'
 import { IconPlus } from '@/components/ui/icons'
 import { useFibers, invalidateFibers } from '@/hooks/useFibers'
-import { canManageFiber } from '@/lib/roles'
+import { canEditFiberRecord, canManageFiber } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 import FiberTable from '@/components/fiber/FiberTable'
 import DetailDrawer from '@/components/fiber/details/DetailDrawer'
@@ -114,6 +114,7 @@ function AdminFiberContent() {
         fibers={table.rows}
         loading={loading}
         canManage={canManage}
+        canEditRow={(f) => canEditFiberRecord(user, f)}
         onRowClick={(row) => details.open('fiber', row.id)}
         onEdit={setEditorFiber}
         onDelete={handleDelete}

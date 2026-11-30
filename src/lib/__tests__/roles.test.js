@@ -11,6 +11,7 @@ import {
   fiberNavFor,
   homePathFor,
   canSeeFieldToday,
+  canEditFiberRecord,
   isForbiddenPath,
   canApprovePartners,
   mayOpenAdminPath,
@@ -361,5 +362,18 @@ describe('technicians and area heads on the web', () => {
   it('an area head may edit the fibre network (like the API); a technician may not', () => {
     expect(canManageFiber({ role: 'AREA_HEAD', canManageFiber: false })).toBe(true)
     expect(canManageFiber({ role: 'TECHNICIAN', canManageFiber: true })).toBe(false)
+  })
+})
+
+// Owner, 30 Nov 2026: a fibre is edited only by its creator or an admin (the API enforces it).
+describe('canEditFiberRecord', () => {
+  it('admin always; otherwise fibre access AND being its creator', () => {
+    expect(canEditFiberRecord({ id: 'a', role: 'ADMIN' }, { createdById: 'x' })).toBe(true)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: 'h' })).toBe(true)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: 'x' })).toBe(false)
+    expect(canEditFiberRecord({ id: 'm', role: 'MANAGER', canManageFiber: true }, { createdBy: { id: 'x' } })).toBe(false)
+    expect(canEditFiberRecord({ id: 'm', role: 'MANAGER', canManageFiber: true }, { createdBy: { id: 'm' } })).toBe(true)
+    expect(canEditFiberRecord({ id: 's', role: 'SURVEYOR' }, { createdById: 's' })).toBe(false)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: null })).toBe(false)
   })
 })

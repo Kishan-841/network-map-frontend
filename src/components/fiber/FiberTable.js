@@ -47,7 +47,8 @@ const textCell = (value, placeholder) =>
 
 /** Fiber list: gridded table ≥lg, stacked cards below. Zone and operator are
  *  read-only here — they are changed in the detail drawer, not the table. */
-export default function FiberTable({ fibers, loading, canManage, onRowClick, onEdit, onDelete, emptyState }) {
+/** `canEditRow(fiber)`: Edit / Delete only on fibres this person may change (creator or admin). */
+export default function FiberTable({ fibers, loading, canManage, canEditRow = () => true, onRowClick, onEdit, onDelete, emptyState }) {
   const columns = [
     {
       key: 'name',
@@ -69,7 +70,7 @@ export default function FiberTable({ fibers, loading, canManage, onRowClick, onE
             header: '',
             headerClassName: 'text-right',
             className: 'text-right',
-            render: (f) => <RowActions fiber={f} onEdit={onEdit} onDelete={onDelete} />,
+            render: (f) => (canEditRow(f) ? <RowActions fiber={f} onEdit={onEdit} onDelete={onDelete} /> : null),
           },
         ]
       : []),
@@ -93,7 +94,7 @@ export default function FiberTable({ fibers, loading, canManage, onRowClick, onE
           {f.coreCount} core · {f.zone?.name ?? 'No zone'} · {f.operator?.name ?? 'No operator'}
         </span>
       </button>
-      {canManage && <RowActions fiber={f} onEdit={onEdit} onDelete={onDelete} />}
+      {canManage && canEditRow(f) && <RowActions fiber={f} onEdit={onEdit} onDelete={onDelete} />}
     </div>
   )
 
