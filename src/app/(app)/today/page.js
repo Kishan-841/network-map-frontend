@@ -72,6 +72,14 @@ function Waiting({ pending }) {
 
 function Attention({ attention }) {
   const items = [
+    // No location for 30 min in an open day (part 7): GPS off, phone off or the app stopped.
+    ...(attention.silent ?? []).map((x) => ({
+      key: `s${x.user.id}`,
+      icon: IconWarn,
+      title: `${x.user.name} — no location`,
+      sub: `Nothing since ${istTime(x.since)} · ${ageText(x.since)}`,
+      href: '/tracking',
+    })),
     ...attention.staleJobs.map((j) => ({ key: `j${j.id}`, icon: IconZap, title: `${j.buildingName} — after part missing`, sub: `${j.createdBy.name} · ${j.zone?.name ?? ''} · open ${ageText(j.beforeAt)}`, href: '/admin/power-jobs' })),
     ...attention.staleCuts.map((c) => ({ key: `c${c.id}`, icon: IconScissors, title: `${c.routeName} — after photo missing`, sub: `${c.createdBy.name} · ${c.zone?.name ?? ''} · approved ${ageText(c.decidedAt)} ago`, href: '/admin/fibre-cuts' })),
   ]
@@ -79,7 +87,7 @@ function Attention({ attention }) {
     <section>
       <h2 className="mb-1 text-lg font-bold">Needs attention</h2>
       <p className="mb-3 text-sm text-muted">
-        Power jobs open over {attention.staleJobHours / 24} days, and approved fibre cuts without their after photo for over {attention.staleCutHours} hours.
+        Technicians with no location for 30 minutes, power jobs open over {attention.staleJobHours / 24} days, and approved fibre cuts without their after photo for over {attention.staleCutHours} hours.
       </p>
       {items.length === 0 ? (
         <div className="flex items-center gap-3 rounded-card bg-card p-4 text-sm shadow-soft">
