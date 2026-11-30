@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import {
+  IconLocate,
   IconCalendarCheck,
   IconDashboard,
   IconMap,
@@ -34,6 +35,7 @@ import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSociet
 // Area heads: their team's day on the web; technicians work in the app (30 Nov 2026).
 const AREA_HEAD_NAV = [
   { href: '/today', label: 'Today', icon: IconCalendarCheck },
+  { href: '/tracking', label: 'Team on map', icon: IconLocate },
   { href: '/profile', label: 'Profile', icon: IconUser },
 ]
 const TECHNICIAN_NAV = [{ href: '/profile', label: 'Profile', icon: IconUser }]

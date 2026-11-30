@@ -377,3 +377,14 @@ describe('canEditFiberRecord', () => {
     expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: null })).toBe(false)
   })
 })
+
+// Team on map (part 7, 30 Nov 2026): admin + area heads only.
+describe('/tracking', () => {
+  it('admin and area heads; nobody else', () => {
+    expect(isForbiddenPath('ADMIN', '/tracking', { role: 'ADMIN' })).toBe(false)
+    expect(isForbiddenPath('AREA_HEAD', '/tracking', { role: 'AREA_HEAD' })).toBe(false)
+    for (const role of ['TECHNICIAN', 'SURVEYOR', 'MANAGER', 'SUPERVISOR', 'SALES_MANAGER', 'TEAM_LEADER', 'ACCOUNTS', 'PARTNER_MANAGER', 'PERMISSION_EXECUTIVE']) {
+      expect(isForbiddenPath(role, '/tracking', { role }), role).toBe(true)
+    }
+  })
+})

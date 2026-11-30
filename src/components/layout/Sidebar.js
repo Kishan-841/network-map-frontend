@@ -26,6 +26,7 @@ import {
   ROLE_LABELS,
 } from '@/lib/roles'
 import {
+  IconLocate,
   IconCalendarCheck,
   NodeMark,
   IconDashboard,
@@ -53,6 +54,7 @@ import {
 // Area heads: their team's day on the web; technicians work in the app (30 Nov 2026).
 const AREA_HEAD_NAV = [
   { href: '/today', label: 'Today', icon: IconCalendarCheck },
+  { href: '/tracking', label: 'Team on map', icon: IconLocate },
   { href: '/profile', label: 'Profile', icon: IconUser },
 ]
 const TECHNICIAN_NAV = [{ href: '/profile', label: 'Profile', icon: IconUser }]

@@ -301,10 +301,11 @@ const SALES_ALLOWED = ['/sales', '/profile']
 const PERMISSION_ALLOWED = ['/societies', '/profile']
 /** Technicians: their profile on the web (they work in the app). Area heads also get Today. */
 const FIELD_TECH_ALLOWED = ['/profile']
-const AREA_HEAD_ALLOWED = ['/today', '/profile']
+const AREA_HEAD_ALLOWED = ['/today', '/tracking', '/profile']
 export const isForbiddenPath = (role, pathname, user) => {
-  // Today: admin + area heads only, whatever other rule a role falls under.
+  // Today and Team on map: admin + area heads only, whatever other rule a role falls under.
   if (pathname === '/today' || pathname.startsWith('/today/')) return !canSeeFieldToday(role)
+  if (pathname === '/tracking' || pathname.startsWith('/tracking/')) return !canSeeFieldToday(role)
   // Society permissions are the permission executive's (their own) and the
   // admin's (everyone's, read + visit updates — the admin does not add one:
   // an admin's POST /buildings makes a coverage building). Nobody else.

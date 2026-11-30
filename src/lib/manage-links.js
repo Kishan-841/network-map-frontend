@@ -4,6 +4,7 @@ import {
   IconPin,
   IconNavigate,
   IconZap,
+  IconLocate,
   IconBuildings,
   IconUser,
   IconUsers,
@@ -71,6 +72,7 @@ export const NAV_GROUPS = [
       { href: '/admin/pop-maintenance', label: 'POP maintenance', icon: IconHome },
       { href: '/admin/fibre-cuts', label: 'Fibre cuts', icon: IconNavigate },
       { href: '/admin/power-jobs', label: 'Power jobs', icon: IconZap },
+      { href: '/tracking', label: 'Team on map', icon: IconLocate },
       { href: '/admin/app-releases', label: 'App releases', icon: IconSmartphone },
       { href: '/admin/system-logs', label: 'System logs', icon: IconLogs },
     ],
@@ -105,6 +107,7 @@ const SUBTITLES = {
   '/admin/pop-maintenance': 'Monthly before / after photos',
   '/admin/fibre-cuts': 'Approve cut reports',
   '/admin/power-jobs': 'Building before / after + monthly report',
+  '/tracking': 'Where technicians are, and their routes',
   '/admin/app-releases': 'Partner app versions',
   '/admin/system-logs': 'Audit trail',
 }
