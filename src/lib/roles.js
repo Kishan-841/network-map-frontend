@@ -98,6 +98,10 @@ export const canEditBuildingsAtAll = (user) =>
 export const OLT_ASSIGN_ROLES = ['ADMIN', 'MANAGER', 'SUPERVISOR', 'SURVEYOR']
 export const canAssignOlt = (role) => OLT_ASSIGN_ROLES.includes(role)
 
+/** Put a customer under a building (spec 2026-12-03) — mirrors PATCH /customers/:id/building. */
+export const CUSTOMER_BUILDING_ROLES = ['ADMIN', 'SUPERVISOR', 'MANAGER', 'SURVEYOR', 'AREA_HEAD', 'TECHNICIAN']
+export const canAssignCustomerBuilding = (role) => CUSTOMER_BUILDING_ROLES.includes(role)
+
 /**
  * May edit THIS building. The roles above may edit any of them; a SURVEYOR
  * needs the per-user grant an ADMIN ticks on Users → Assign accesses, and then

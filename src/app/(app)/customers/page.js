@@ -33,6 +33,7 @@ import { SummaryTiles } from '@/components/customers/SummaryTiles'
 import { ConnectionCell, Expiry, PlanCell } from '@/components/customers/CustomerCells'
 import { CustomerFilterPanel } from '@/components/customers/CustomerFilterPanel'
 import { ImportCustomersModal } from '@/components/customers/ImportCustomersModal'
+import { SynnefoSyncCard } from '@/components/customers/SynnefoSyncCard'
 
 const PAGE_SIZE = 50
 
@@ -53,7 +54,9 @@ function Connection({ row, now, checking, notRefreshed }) {
 
 const signalOf = (row) => formatSignal(row.connRxDbm == null ? null : { best: { rxDbm: row.connRxDbm, rxQuality: row.connRxQuality } })
 const placeOf = (row) => [row.building?.buildingName, row.wing?.name].filter(Boolean).join(' · ')
-const FILTER_RESET = { zoneId: '', networkZone: '', operator: '', billingStatus: '', conn: '', weak: '', expiry: '', buildingId: '', planName: '', autoRenewal: '' }
+/** No building yet (spec 2026-12-03): say so, with Synnefo's own building name as the hint. */
+const noBuildingText = (row) => (row.synnefoBuilding ? `No building · Synnefo: ${row.synnefoBuilding}` : 'No building')
+const FILTER_RESET = { zoneId: '', networkZone: '', operator: '', billingStatus: '', conn: '', weak: '', expiry: '', buildingId: '', planName: '', autoRenewal: '', noBuilding: '' }
 function CustomersList() {
   const router = useRouter()
   const pathname = usePathname()
@@ -80,6 +83,7 @@ function CustomersList() {
   const [backingUp, setBackingUp] = useState(false)
   const [toast, setToast] = useState(null)
   const [reloads, setReloads] = useState(0)
+  const reloadList = useCallback(() => setReloads((n) => n + 1), [])
   // The answer is tied to the request it answered, so "loading" is derived, never set in an effect.
   const [result, setResult] = useState(null)
   const requestKey = `${queryString}#${reloads}`
@@ -267,8 +271,8 @@ function CustomersList() {
       key: 'building',
       header: 'Building · Wing',
       render: (r) => (
-        <span title={placeOf(r)} className="line-clamp-2 break-words">
-          {placeOf(r) || '—'}
+        <span title={placeOf(r) || noBuildingText(r)} className={`line-clamp-2 break-words ${r.building ? '' : 'text-muted'}`}>
+          {placeOf(r) || noBuildingText(r)}
         </span>
       ),
     },
@@ -282,7 +286,7 @@ function CustomersList() {
     <Link href={detailHref(r)} className="block rounded-card border border-line bg-card p-4 shadow-soft">
       <p className="font-medium text-ink">{r.name}</p>
       {(r.username || r.mobile) && <p className="break-all text-xs text-muted">{r.username || r.mobile}</p>}
-      <p className="mt-0.5 text-sm text-muted">{placeOf(r) || 'No building'}</p>
+      <p className="mt-0.5 text-sm text-muted">{placeOf(r) || noBuildingText(r)}</p>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Connection row={r} now={now} checking={checkingIds.includes(r.id)} notRefreshed={pendingIds.includes(r.id)} />
         <span className="text-sm text-muted">{signalOf(r) ?? ''}</span>
@@ -345,6 +349,8 @@ function CustomersList() {
       />
 
       {toast && <Toast key={toast} message={toast} onDone={() => setToast(null)} />}
+
+      {isAdmin && <SynnefoSyncCard onFinished={reloadList} />}
 
       <SummaryTiles
         tiles={visibleTiles(data?.counts, filters).map((tile) => {

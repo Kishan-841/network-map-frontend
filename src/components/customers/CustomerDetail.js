@@ -1,5 +1,4 @@
 'use client'
-
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiClient, getApiErrorMessage } from '@/lib/api-client'
@@ -18,6 +17,8 @@ import {
   IconExternal,
 } from '@/components/ui/icons'
 import { useAuthStore } from '@/stores/auth-store'
+import { canAssignCustomerBuilding } from '@/lib/roles'
+import { AssignBuildingModal } from '@/components/customers/AssignBuildingModal'
 import { CustomerFormModal } from '@/components/customers/CustomerFormModal'
 import { ConnectionCard } from '@/components/customers/ConnectionCard'
 import { checkedAgo, connShort, connTone } from '@/lib/customer-filters'
@@ -148,7 +149,10 @@ function CustomerPage({ customerId, backHref, backLabel = 'Customers' }) {
   const [refresh, setRefresh] = useState({ busy: false, cooldown: false, note: null })
   const cooldownTimer = useRef(null)
   const alive = useRef(true)
-  const isAdmin = useAuthStore((s) => s.user?.role) === 'ADMIN'
+  const role = useAuthStore((s) => s.user?.role)
+  const isAdmin = role === 'ADMIN'
+  const canPlace = canAssignCustomerBuilding(role)
+  const [placeOpen, setPlaceOpen] = useState(false)
 
   // `quiet` (the re-fetch after a refresh) never turns the page into "Not found".
   const loadCustomer = useCallback(
@@ -471,6 +475,18 @@ function CustomerPage({ customerId, backHref, backLabel = 'Customers' }) {
         <SectionTitle>Location</SectionTitle>
         <div className="rounded-card bg-card px-5 py-2 shadow-soft">
           <Row label="Building">
+            {!building && (
+              <span className="inline-flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
+                <span className="text-muted">
+                  No building{customer.synnefoBuilding ? ` · Synnefo: ${customer.synnefoBuilding}` : ''}
+                </span>
+                {canPlace && (
+                  <button type="button" onClick={() => setPlaceOpen(true)} className="font-medium text-fiber hover:underline">
+                    Add to building
+                  </button>
+                )}
+              </span>
+            )}
             {building && (
               <span className="inline-flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
                 <Link href={buildingCustomersHref} className="text-fiber hover:underline">
@@ -483,6 +499,11 @@ function CustomerPage({ customerId, backHref, backLabel = 'Customers' }) {
                   Building page
                   <IconExternal className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
                 </Link>
+                {canPlace && (
+                  <button type="button" onClick={() => setPlaceOpen(true)} className="text-xs font-normal text-muted hover:text-fiber">
+                    Change
+                  </button>
+                )}
               </span>
             )}
           </Row>
@@ -536,9 +557,21 @@ function CustomerPage({ customerId, backHref, backLabel = 'Customers' }) {
         </div>
       )}
 
+      {placeOpen && (
+        <AssignBuildingModal
+          customer={customer}
+          onClose={() => setPlaceOpen(false)}
+          onSaved={(b) => {
+            setPlaceOpen(false)
+            setToast({ message: `Added to ${b.buildingName}`, tone: 'ok' })
+            loadCustomer(true)
+          }}
+        />
+      )}
+
       {editOpen && (
         <CustomerFormModal
-          buildingId={building.id}
+          buildingId={building?.id ?? null}
           customer={customer}
           wings={customer.wings ?? []}
           onClose={() => setEditOpen(false)}

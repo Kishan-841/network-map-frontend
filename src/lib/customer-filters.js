@@ -46,6 +46,7 @@ export const EMPTY_FILTERS = {
   billingStatus: '',
   conn: '',
   weak: '',
+  noBuilding: '',
   expiry: '',
   buildingId: '',
   planName: '',
@@ -61,6 +62,7 @@ export function parseFilters(params) {
   for (const k of TEXT_KEYS) out[k] = get(k)
   out.conn = oneOf(CONN_VALUES, get('conn'))
   out.weak = get('weak') === 'true' ? 'true' : ''
+  out.noBuilding = get('noBuilding') === 'true' ? 'true' : ''
   out.expiry = oneOf(EXPIRY_VALUES, get('expiry'))
   out.autoRenewal = oneOf(RENEWAL_VALUES, get('autoRenewal'))
   out.sort = oneOf(SORT_VALUES, get('sort')) || 'name'
@@ -72,7 +74,7 @@ export function parseFilters(params) {
 /** filters -> URLSearchParams, leaving out every empty/default value (so a clean URL means "no filters"). */
 export function toQuery(filters) {
   const params = new URLSearchParams()
-  for (const k of [...TEXT_KEYS, 'conn', 'weak', 'expiry', 'autoRenewal']) {
+  for (const k of [...TEXT_KEYS, 'conn', 'weak', 'noBuilding', 'expiry', 'autoRenewal']) {
     const v = typeof filters?.[k] === 'string' ? filters[k].trim() : ''
     if (v) params.set(k, v)
   }
@@ -83,7 +85,7 @@ export function toQuery(filters) {
 
 /** Number of narrowing filters set (search, sort and page do not count). */
 export function activeFilterCount(filters) {
-  return [...TEXT_KEYS.filter((k) => k !== 'q'), 'conn', 'weak', 'expiry', 'autoRenewal'].filter((k) => filters?.[k])
+  return [...TEXT_KEYS.filter((k) => k !== 'q'), 'conn', 'weak', 'noBuilding', 'expiry', 'autoRenewal'].filter((k) => filters?.[k])
     .length
 }
 
@@ -96,8 +98,10 @@ export const TILES = [
   { id: 'olt_down', label: OLT_DOWN_LABEL, countKey: 'oltDown', patch: { conn: 'olt_down' }, onlyWhenPositive: true },
   { id: 'weak', label: 'Weak signal', countKey: 'weak', patch: { weak: 'true' } },
   { id: 'expiring', label: 'Expiring in 7 days', countKey: 'expiring7d', patch: { expiry: '7d' } },
+  // Synnefo's building isn't one of ours yet — put them under one (spec 2026-12-03).
+  { id: 'no_building', label: 'No building', countKey: 'noBuilding', patch: { noBuilding: 'true' }, onlyWhenPositive: true },
 ]
-const TILE_KEYS = ['conn', 'weak', 'expiry']
+const TILE_KEYS = ['conn', 'weak', 'expiry', 'noBuilding']
 
 /** Filters after tapping a tile: the three tile-owned filters are replaced, everything else kept, page reset. */
 export function applyTile(filters, tile) {
@@ -254,6 +258,7 @@ export function filterChips(filters, facets = {}) {
     add('autoRenewal', `Auto renewal: ${r}`)
   }
   if (f.weak) add('weak', 'Weak signal')
+  if (f.noBuilding) add('noBuilding', 'No building')
   return chips
 }
 
