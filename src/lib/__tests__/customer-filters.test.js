@@ -56,7 +56,7 @@ describe('parseFilters / toQuery', () => {
 
 describe('tiles', () => {
   it('has the tiles in order', () => {
-    expect(TILES.map((t) => t.label)).toEqual(['Total', 'Online', 'Offline', 'Not seen', 'OLT not reachable', 'Weak signal', 'Expiring in 7 days'])
+    expect(TILES.map((t) => t.label)).toEqual(['Total', 'Online', 'Offline', 'Not seen', 'OLT not reachable', 'Weak signal', 'Expiring in 7 days', 'No building'])
   })
 
   it('applies a tile on top of other filters, replacing the previous tile and resetting the page', () => {
@@ -203,5 +203,24 @@ describe('back navigation', () => {
     expect(h).toBe('/customers/c1?back=%2Fcustomers%3Fconn%3Doffline%26page%3D2')
     expect(safeBackHref(decodeURIComponent(h.split('back=')[1]))).toBe('/customers?conn=offline&page=2')
     expect(customerDetailHref('c1', '/customers', '')).toBe('/customers/c1?back=%2Fcustomers')
+  })
+})
+
+// Customers with no building (spec 2026-12-03-synnefo-all-customers).
+describe('noBuilding filter', () => {
+  it('round-trips through the URL and counts as a filter', () => {
+    const f = parseFilters(new URLSearchParams('noBuilding=true'))
+    expect(f.noBuilding).toBe('true')
+    expect(toQuery(f).toString()).toBe('noBuilding=true')
+    expect(activeFilterCount(f)).toBe(1)
+    expect(parseFilters(new URLSearchParams('noBuilding=yes')).noBuilding).toBe('')
+  })
+
+  it('has a chip, and its tile shows only when some exist', () => {
+    expect(filterChips({ ...EMPTY_FILTERS, noBuilding: 'true' })).toEqual([{ key: 'noBuilding', label: 'No building', patch: { noBuilding: '' } }])
+    const tile = TILES.find((t) => t.id === 'no_building')
+    expect(tileActive(applyTile(EMPTY_FILTERS, tile), tile)).toBe(true)
+    expect(visibleTiles({ noBuilding: 0 }, EMPTY_FILTERS).some((t) => t.id === 'no_building')).toBe(false)
+    expect(visibleTiles({ noBuilding: 4 }, EMPTY_FILTERS).some((t) => t.id === 'no_building')).toBe(true)
   })
 })

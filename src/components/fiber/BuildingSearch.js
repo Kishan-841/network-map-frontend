@@ -12,7 +12,7 @@ const MIN_CHARS = 2
  * pauses (300 ms, from two letters). Lists buildings the user may see
  * (GET /buildings is role-scoped). `onPick(building)` gets the list row.
  */
-export default function BuildingSearch({ onPick, autoFocus = false }) {
+export default function BuildingSearch({ onPick, autoFocus = false, id = 'splitter-building-search', label = 'Which building is it in?' }) {
   const [query, setQuery] = useState('')
   // The answer, tagged with the text it answers, so an old reply never shows under new text.
   const [result, setResult] = useState({ for: null, items: [], error: null })
@@ -37,8 +37,8 @@ export default function BuildingSearch({ onPick, autoFocus = false }) {
   return (
     <div className="flex flex-col gap-2">
       <Input
-        id="splitter-building-search"
-        label="Which building is it in?"
+        id={id}
+        label={label}
         placeholder="Type the building name or address"
         value={query}
         autoFocus={autoFocus}

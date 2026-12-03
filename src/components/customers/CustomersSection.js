@@ -8,7 +8,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { SearchInput } from '@/components/ui/SearchInput'
-import { IconEdit, IconPlus, IconTrash, IconUpload, IconUsers } from '@/components/ui/icons'
+import { IconEdit, IconTrash, IconUpload, IconUsers } from '@/components/ui/icons'
 import { CustomerFormModal } from './CustomerFormModal'
 import { ImportCustomersModal } from './ImportCustomersModal'
 import { SummaryTiles } from './SummaryTiles'
@@ -209,10 +209,6 @@ export function CustomersSection({ buildingId, canWrite = false }) {
       >
         <IconUpload className="h-4 w-4 shrink-0" strokeWidth={1.8} />
         Upload Excel
-      </Button>
-      <Button className="!h-10 !min-h-10 w-full !text-sm sm:w-auto" onClick={() => setFormFor('new')}>
-        <IconPlus className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-        Add customer
       </Button>
     </div>
   ) : null

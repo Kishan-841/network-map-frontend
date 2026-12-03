@@ -336,6 +336,10 @@ export function ImportCustomersModal({ forcedBuilding = null, onClose, onImporte
       {stage === 'pick' && (
         <div className="flex flex-col gap-4">
           <p className="text-sm font-normal text-muted">
+            <span className="mb-2 block rounded-btn bg-warn-tint px-3 py-2 text-warn">
+              Customers now come from Synnefo every night. Anyone here who isn&apos;t Active in Synnefo is removed at the next
+              pull — use this to restore a backup.
+            </span>
             Upload a .xlsx or .csv with the billing columns <b>Name</b>, <b>Mobile No.</b> and{' '}
             <b>building</b> — matched by header name, any order, extra columns ignored
             {forcedBuilding ? '. Every row is added to this building.' : '; rows are routed by their building column.'}{' '}
