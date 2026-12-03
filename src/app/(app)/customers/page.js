@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useAuthStore } from '@/stores/auth-store'
 import { apiClient, getApiErrorMessage } from '@/lib/api-client'
-import { exportCustomers } from '@/lib/export-customers'
+import { exportCustomerBackup, exportCustomers } from '@/lib/export-customers'
 import {
   TILES,
   SORT_OPTIONS,
@@ -77,6 +77,7 @@ function CustomersList() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [backingUp, setBackingUp] = useState(false)
   const [toast, setToast] = useState(null)
   const [reloads, setReloads] = useState(0)
   // The answer is tied to the request it answered, so "loading" is derived, never set in an effect.
@@ -237,6 +238,18 @@ function CustomersList() {
     }
   }
 
+  async function downloadBackup() {
+    setBackingUp(true)
+    try {
+      const { name } = await exportCustomerBackup()
+      setToast(`Saved ${name}`)
+    } catch (err) {
+      setToast(err.message)
+    } finally {
+      setBackingUp(false)
+    }
+  }
+
   const detailHref = (row) => customerDetailHref(row.id, pathname, queryString)
 
   const columns = [
@@ -310,6 +323,17 @@ function CustomersList() {
               <IconDownload className="h-4 w-4" strokeWidth={1.8} />
               <span className="hidden sm:inline">Download CSV</span>
             </Button>
+            {isAdmin && (
+              <Button
+                variant="secondary"
+                onClick={downloadBackup}
+                loading={backingUp}
+                title="Every customer as Excel, in the upload's columns — a backup you can upload back"
+              >
+                {!backingUp && <IconDownload className="h-4 w-4" strokeWidth={1.8} />}
+                <span className="hidden sm:inline">Backup Excel</span>
+              </Button>
+            )}
             {isAdmin && (
               <Button onClick={() => setImportOpen(true)}>
                 <IconUpload className="h-4 w-4" strokeWidth={1.8} />

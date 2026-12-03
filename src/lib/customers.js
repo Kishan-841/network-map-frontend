@@ -74,7 +74,8 @@ export function parseSheetDate(value) {
   return Number.isNaN(iso.getTime()) ? null : iso
 }
 
-/** The sheet's own headers, in order — the CSV template's first line. */
+/** The sheet's own headers, in order — the CSV template's first line. Mirrored by the backend backup workbook
+ * (backend/src/modules/customers/customer-workbook.js CUSTOMER_SHEET_HEADERS) — change both together. */
 export const CUSTOMER_TEMPLATE_HEADERS = [
   'Username',
   'Name',
