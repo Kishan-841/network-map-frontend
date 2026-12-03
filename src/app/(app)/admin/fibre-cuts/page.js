@@ -14,7 +14,7 @@ import { CUT_STATUS, cutActions, matchCut } from '@/lib/fiber-cuts'
 /**
  * Fibre cut reports for the admin (spec docs/superpowers/specs/2026-11-27-technicians-04-fibre-cuts-design.md):
  * the cards count and filter; a row opens the report — before / after side by side — and
- * approving lets the technician add the after photo. The repair never waits for you.
+ * approving lets the technician record the repair (after photo + new fibre). The repair never waits for you.
  */
 const when = (iso) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null
@@ -22,7 +22,7 @@ const day = (iso) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric',
 
 const FILTERS = [
   { key: 'REPORTED', label: 'Waiting for you', icon: IconHourglass, tone: 'warn' },
-  { key: 'APPROVED', label: 'Waiting for after photo', icon: IconCamera, tone: 'info' },
+  { key: 'APPROVED', label: 'Waiting for the repair', icon: IconCamera, tone: 'info' },
   { key: 'CLOSED', label: 'Closed', icon: IconOkCircle, tone: 'ok' },
   { key: 'REJECTED', label: 'Rejected', icon: IconXCircle, tone: 'bad' },
   { key: '', label: 'All reports', icon: IconLayers, tone: 'muted' },
@@ -123,8 +123,10 @@ function CutDrawer({ id, onClose, onChanged }) {
                 { label: 'On our map', value: c.fiber ? c.fiber.name : 'No — typed route' },
                 { label: 'Reported by', value: c.createdBy.name },
                 { label: 'Decided by', value: c.decidedBy?.name },
-                { label: 'What happened', value: c.details, wide: true },
-                { label: 'What was done', value: c.afterNote, wide: true },
+                { label: 'Cut fibre ID', value: c.cutFiberLabel },
+                { label: 'New fibre', value: c.repairFiberLabel ? `${c.repairFiberLabel} · ${c.repairCoreCount} cores` : null },
+                { label: 'Cut notes', value: c.details, wide: true },
+                { label: 'Repair notes', value: c.afterNote, wide: true },
               ]}
             />
           </Panel>
@@ -214,7 +216,7 @@ export default function FibreCutsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageHeader title="Fibre cuts" sub="Approve a report so the technician can add the after photo. The repair doesn't wait for you." />
+      <PageHeader title="Fibre cuts" sub="Approve a report so the technician can record the repair: after photo and the new fibre used. The repair doesn't wait for you." />
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
         {FILTERS.map((f) => (
           <SummaryTile key={f.key || 'all'} icon={f.icon} tone={f.tone} label={f.label} value={rows ? (counts[f.key] ?? 0) : null} active={filter === f.key} onClick={() => setFilter(f.key)} />

@@ -23,3 +23,17 @@ describe('fibre cut helpers', () => {
     expect(matchCut(c, '  ')).toBe(true)
   })
 })
+
+describe('fibre IDs (owner, 3 Dec 2026)', () => {
+  it('search finds a cut by the cut or the new fibre ID', async () => {
+    const { matchCut } = await import('../fiber-cuts')
+    const c = { routeName: 'Link A', cutFiberLabel: 'F-ABC-0042', repairFiberLabel: 'F-NEW-0007' }
+    expect(matchCut(c, 'abc-0042')).toBe(true)
+    expect(matchCut(c, 'new-0007')).toBe(true)
+    expect(matchCut(c, 'zzz')).toBe(false)
+  })
+  it('an approved cut waits for the repair, not just a photo', async () => {
+    const { CUT_STATUS } = await import('../fiber-cuts')
+    expect(CUT_STATUS.APPROVED.text).toBe('Waiting for the repair')
+  })
+})
