@@ -10,6 +10,8 @@ import {
   canEditFiberItem,
   fiberNavFor,
   homePathFor,
+  canSeeFieldToday,
+  canEditFiberRecord,
   isForbiddenPath,
   canApprovePartners,
   mayOpenAdminPath,
@@ -326,5 +328,63 @@ describe('canEditFiberItem (closure / splitter edit, mirrors the backend)', () =
     expect(canEditFiberItem(me, { createdBy: null })).toBe(false)
     expect(canEditFiberItem(null, { createdBy: { id: 'u1' } })).toBe(false)
     expect(canEditFiberItem({ role: 'SURVEYOR' }, { createdBy: {} })).toBe(false)
+  })
+})
+
+// Technicians & area heads, part 1 (spec docs/superpowers/specs/2026-11-27-technicians-01-roles-design.md).
+describe('technicians and area heads on the web', () => {
+  it('have labels', () => {
+    expect(ROLE_LABELS.TECHNICIAN).toBe('Technician')
+    expect(ROLE_LABELS.AREA_HEAD).toBe('Area head')
+  })
+  it('a technician lands on their profile; an area head on Today (30 Nov 2026)', () => {
+    expect(homePathFor('TECHNICIAN')).toBe('/profile')
+    expect(homePathFor('AREA_HEAD')).toBe('/today')
+  })
+  it('Today is the admin\'s and the area heads\' only', () => {
+    expect(isForbiddenPath('ADMIN', '/today', { role: 'ADMIN' })).toBe(false)
+    expect(isForbiddenPath('AREA_HEAD', '/today', { role: 'AREA_HEAD' })).toBe(false)
+    for (const role of ['TECHNICIAN', 'SURVEYOR', 'MANAGER', 'SUPERVISOR', 'SALES_MANAGER', 'TEAM_LEADER', 'ACCOUNTS', 'PARTNER_MANAGER']) {
+      expect(isForbiddenPath(role, '/today', { role }), role).toBe(true)
+    }
+    expect(canSeeFieldToday('ADMIN')).toBe(true)
+    expect(canSeeFieldToday('AREA_HEAD')).toBe(true)
+    expect(canSeeFieldToday('TECHNICIAN')).toBe(false)
+  })
+  it('reach only /profile (an allow-list, so new pages stay closed)', () => {
+    for (const role of ['TECHNICIAN', 'AREA_HEAD']) {
+      expect(isForbiddenPath(role, '/profile', { role })).toBe(false)
+      for (const path of ['/dashboard', '/map', '/buildings', '/customers', '/admin/users', '/sales']) {
+        expect(isForbiddenPath(role, path, { role }), `${role} ${path}`).toBe(true)
+      }
+    }
+  })
+  it('an area head may edit the fibre network (like the API); a technician may not', () => {
+    expect(canManageFiber({ role: 'AREA_HEAD', canManageFiber: false })).toBe(true)
+    expect(canManageFiber({ role: 'TECHNICIAN', canManageFiber: true })).toBe(false)
+  })
+})
+
+// Owner, 30 Nov 2026: a fibre is edited only by its creator or an admin (the API enforces it).
+describe('canEditFiberRecord', () => {
+  it('admin always; otherwise fibre access AND being its creator', () => {
+    expect(canEditFiberRecord({ id: 'a', role: 'ADMIN' }, { createdById: 'x' })).toBe(true)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: 'h' })).toBe(true)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: 'x' })).toBe(false)
+    expect(canEditFiberRecord({ id: 'm', role: 'MANAGER', canManageFiber: true }, { createdBy: { id: 'x' } })).toBe(false)
+    expect(canEditFiberRecord({ id: 'm', role: 'MANAGER', canManageFiber: true }, { createdBy: { id: 'm' } })).toBe(true)
+    expect(canEditFiberRecord({ id: 's', role: 'SURVEYOR' }, { createdById: 's' })).toBe(false)
+    expect(canEditFiberRecord({ id: 'h', role: 'AREA_HEAD' }, { createdById: null })).toBe(false)
+  })
+})
+
+// Team on map (part 7, 30 Nov 2026): admin + area heads only.
+describe('/tracking', () => {
+  it('admin and area heads; nobody else', () => {
+    expect(isForbiddenPath('ADMIN', '/tracking', { role: 'ADMIN' })).toBe(false)
+    expect(isForbiddenPath('AREA_HEAD', '/tracking', { role: 'AREA_HEAD' })).toBe(false)
+    for (const role of ['TECHNICIAN', 'SURVEYOR', 'MANAGER', 'SUPERVISOR', 'SALES_MANAGER', 'TEAM_LEADER', 'ACCOUNTS', 'PARTNER_MANAGER', 'PERMISSION_EXECUTIVE']) {
+      expect(isForbiddenPath(role, '/tracking', { role }), role).toBe(true)
+    }
   })
 })

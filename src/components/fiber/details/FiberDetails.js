@@ -25,6 +25,8 @@ import {
   Skeleton,
 } from './DetailParts'
 import { useDetail } from './useDetail'
+import { useAuthStore } from '@/stores/auth-store'
+import { canEditFiberRecord } from '@/lib/roles'
 
 // React Flow measures the DOM on mount, so the schematic never renders on the
 // server. The placeholder holds its height so the drawer does not jump.
@@ -168,6 +170,7 @@ function ZoneOperatorSection({ fiber, canManage, onSaved }) {
 /** One fiber in full: the cable sheet, its route stop by stop, segments, splitters and photos. */
 export default function FiberDetails({ id, canManage, onOpen, onCentre, onEdit }) {
   const { data: fiber, loading, error, retry, refresh } = useDetail(`/fibers/${id}`, 'Could not load this fiber')
+  const user = useAuthStore((s) => s.user)
 
   if (loading) return <Skeleton />
   if (error) return <LoadError error={error} onRetry={retry} />
@@ -176,6 +179,8 @@ export default function FiberDetails({ id, canManage, onOpen, onCentre, onEdit }
   const bends = fiber.points.length - stops.length
   const laid = fiber.totals.fiberLaidMeters
   const splitters = fiber.splitters ?? []
+  // Editing this fibre: its creator or an admin only (owner, 30 Nov 2026).
+  const canEdit = canManage && canEditFiberRecord(user, fiber)
 
   return (
     <>
@@ -196,7 +201,7 @@ export default function FiberDetails({ id, canManage, onOpen, onCentre, onEdit }
         </div>
       </div>
 
-      <FiberActions fiber={fiber} canManage={canManage} onEdit={onEdit} />
+      <FiberActions fiber={fiber} canManage={canEdit} onEdit={onEdit} />
 
       <div className="grid grid-cols-3 gap-2">
         {[
@@ -226,7 +231,7 @@ export default function FiberDetails({ id, canManage, onOpen, onCentre, onEdit }
         />
       </Section>
 
-      <ZoneOperatorSection fiber={fiber} canManage={canManage} onSaved={refresh} />
+      <ZoneOperatorSection fiber={fiber} canManage={canEdit} onSaved={refresh} />
 
       <Section title="Feed">
         <FeedRows fiber={fiber} onOpen={onOpen} />

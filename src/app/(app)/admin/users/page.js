@@ -8,7 +8,9 @@ import { Input, Select } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { DataTable } from '@/components/ui/DataTable'
 import { ZoneMultiSelect } from '@/components/admin/ZoneMultiSelect'
-import { invalidateUsers } from '@/hooks/useUsers'
+import { invalidateUsers, useUsers } from '@/hooks/useUsers'
+import { teamIndex } from '@/lib/area-heads'
+import { AreaHeadTeamDrawer } from '@/components/admin/AreaHeadTeamDrawer'
 import { ROLE_LABELS, SALES_ROLES, isZoneManager } from '@/lib/roles'
 import {
   managerZonesStatus,
@@ -37,14 +39,17 @@ const ROLES = [
   'TEAM_LEADER',
   'SALES_EXECUTIVE',
   'PERMISSION_EXECUTIVE',
+  'AREA_HEAD',
+  'TECHNICIAN',
 ]
 const roleLabel = (role) => ROLE_LABELS[role] ?? role
 // Roles that work by zone: surveyors, team leaders (given zones by their
 // manager), and zone managers (who work only the zones the admin gives them).
-const ZONE_ROLES = ['SURVEYOR', 'TEAM_LEADER', 'MANAGER']
+// Area heads and technicians work their admin-given zones too (27 Nov 2026).
+const ZONE_ROLES = ['SURVEYOR', 'TEAM_LEADER', 'MANAGER', 'AREA_HEAD', 'TECHNICIAN']
 // Which kind of manager a role reports to — a role change across families
 // drops the picked manager, which would not fit the new role.
-const REPORTS_TO_FAMILY = { SURVEYOR: 'zone', TEAM_LEADER: 'sales', SALES_EXECUTIVE: 'sales' }
+const REPORTS_TO_FAMILY = { SURVEYOR: 'zone', TEAM_LEADER: 'sales', SALES_EXECUTIVE: 'sales', TECHNICIAN: 'area' }
 
 // Keep the assigned-zones line short so it never widens the row (which would
 // push the action buttons into a horizontal scroll). Show a couple of names,
@@ -61,6 +66,8 @@ const ROLE_CHIP = {
   SURVEYOR: 'bg-scan-tint text-scan',
   ACQUISITION_AGENT: 'bg-warn-tint text-warn',
   ACQUISITION_LEAD: 'bg-doc-tint text-doc',
+  AREA_HEAD: 'bg-fiber-tint text-fiber',
+  TECHNICIAN: 'bg-scan-tint text-scan',
 }
 
 function RoleBadge({ role }) {
@@ -113,7 +120,7 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
   )
   // The sales chain's candidate lists — fetched once, small. Managers to put a
   // team leader / executive under; team leaders to put an executive under.
-  const [salesCandidates, setSalesCandidates] = useState({ managers: [], leaders: [], zoneManagers: [] })
+  const [salesCandidates, setSalesCandidates] = useState({ managers: [], leaders: [], zoneManagers: [], areaHeads: [] })
   useEffect(() => {
     // A zone manager picks no reports-to, and their /users is only their team.
     if (asManager) return undefined
@@ -130,6 +137,8 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           leaders: all.filter((u) => u.role === 'TEAM_LEADER'),
           // Coverage: who a surveyor can report to.
           zoneManagers: all.filter((u) => u.role === 'MANAGER'),
+          // Who a technician reports to.
+          areaHeads: all.filter((u) => u.role === 'AREA_HEAD'),
         })
       })
       .catch(() => {})
@@ -195,8 +204,9 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
         if (SALES_ROLES.includes(form.role)) {
           patch.managerId = form.managerId || null
           patch.teamLeaderId = form.role === 'SALES_EXECUTIVE' ? form.teamLeaderId || null : null
-        } else if (form.role === 'SURVEYOR') {
-          // A surveyor reports to a zone manager, or to nobody.
+        } else if (form.role === 'SURVEYOR' || form.role === 'TECHNICIAN') {
+          // A surveyor reports to a zone manager or nobody; a technician to their
+          // area head (the API requires one and says so).
           patch.managerId = form.managerId || null
           patch.teamLeaderId = null
         } else {
@@ -212,7 +222,7 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           body.pincodes = pincodeList
         }
         // The API rejects an empty-string id (min length 1) — omit, don't send ''.
-        if (body.role === 'SURVEYOR') {
+        if (body.role === 'SURVEYOR' || body.role === 'TECHNICIAN') {
           if (!body.managerId) delete body.managerId
           delete body.teamLeaderId
         } else if (!SALES_ROLES.includes(body.role)) {
@@ -342,6 +352,18 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           </Select>
         )}
 
+        {/* A technician reports to exactly one area head (required). */}
+        {!asManager && form.role === 'TECHNICIAN' && (
+          <Select id="u-area-head" label="Area head" value={form.managerId} onChange={set('managerId')} required>
+            <option value="">— Choose an area head —</option>
+            {(salesCandidates.areaHeads ?? []).map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </Select>
+        )}
+
         {/* Field-sales chain. A manager reports to the admin (no picker); a team
             leader picks their manager; an executive picks both. */}
         {!asManager && (form.role === 'TEAM_LEADER' || form.role === 'SALES_EXECUTIVE') && (
@@ -428,6 +450,9 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
+  // Area heads (owner, 30 Nov 2026): a technician shows its head; a head shows its team.
+  const [headFilter, setHeadFilter] = useState('')
+  const [teamOf, setTeamOf] = useState(null)
   const [page, setPage] = useState(1)
   const [refreshTick, setRefreshTick] = useState(0)
   // { key, data } — loading derived from key mismatch, so effects never
@@ -477,9 +502,11 @@ export default function AdminUsersPage() {
     }
   }, [paramsKey])
 
-  const loading = result?.key !== paramsKey
-  const users = result?.data?.items ?? null
-  const pagination = result?.data
+  const { users: directory } = useUsers(isAdmin)
+  const teams = useMemo(() => teamIndex(directory), [directory])
+  const loading = headFilter ? !directory : result?.key !== paramsKey
+  const users = headFilter ? teams.teamOf(headFilter) : (result?.data?.items ?? null)
+  const pagination = !headFilter && result?.data
     ? { page: result.data.page, totalPages: result.data.totalPages, total: result.data.total }
     : null
   const listError = !loading && result?.error ? result.error : null
@@ -506,6 +533,24 @@ export default function AdminUsersPage() {
   const youTag = (u) =>
     u.id === currentUser?.id && <span className="ml-1.5 text-xs font-normal text-faint">(you)</span>
 
+  // A technician's area head; an area head's team size with a link to the team.
+  const teamLine = (u) => {
+    if (!isAdmin) return null
+    if (u.role === 'TECHNICIAN') {
+      const head = teams.headOf(u.id)
+      return <p className="mt-0.5 truncate text-xs font-normal text-muted">Area head: {head ? <span className="font-medium text-ink">{head.name}</span> : <span className="text-bad">none</span>}</p>
+    }
+    if (u.role === 'AREA_HEAD') {
+      const n = teams.teamOf(u.id).length
+      return (
+        <button type="button" onClick={() => setTeamOf(u)} className="mt-1 inline-flex items-center gap-1 rounded-full bg-fiber-tint px-2.5 py-0.5 text-xs font-medium text-fiber hover:underline">
+          {n} technician{n === 1 ? '' : 's'} · View team
+        </button>
+      )
+    }
+    return null
+  }
+
   const columns = [
     {
       key: 'user',
@@ -525,6 +570,7 @@ export default function AdminUsersPage() {
               Zones: {zoneSummary(u.assignedZones)}
             </p>
           )}
+          {teamLine(u)}
         </div>
       ),
     },
@@ -570,6 +616,7 @@ export default function AdminUsersPage() {
               Zones: {zoneSummary(u.assignedZones)}
             </p>
           )}
+          {teamLine(u)}
         </div>
         {!isManager && <RoleBadge role={u.role} />}
       </div>
@@ -656,7 +703,7 @@ export default function AdminUsersPage() {
         </div>
       )}
 
-      <div className={`mb-4 grid grid-cols-1 gap-3 ${isAdmin ? 'sm:grid-cols-3' : ''}`}>
+      <div className={`mb-4 grid grid-cols-1 gap-3 ${isAdmin ? (teams.areaHeads.length ? 'sm:grid-cols-4' : 'sm:grid-cols-3') : ''}`}>
         <div className={isAdmin ? 'sm:col-span-2' : ''}>
           <Input
             id="u-search"
@@ -668,6 +715,24 @@ export default function AdminUsersPage() {
             }}
           />
         </div>
+        {isAdmin && teams.areaHeads.length > 0 && (
+          <Select
+            id="u-head-filter"
+            aria-label="Area head"
+            value={headFilter}
+            onChange={(e) => {
+              setHeadFilter(e.target.value)
+              setPage(1)
+            }}
+          >
+            <option value="">All area heads</option>
+            {teams.areaHeads.map((h) => (
+              <option key={h.id} value={h.id}>
+                {`${h.name} — technicians`}
+              </option>
+            ))}
+          </Select>
+        )}
         {isAdmin && (
           <Select
             id="u-role-filter"
@@ -721,6 +786,7 @@ export default function AdminUsersPage() {
         <BulkAssignZonesModal onClose={() => setBulkAssignOpen(false)} onAssigned={refresh} />
       )}
       {importOpen && <ImportUsersModal onClose={() => setImportOpen(false)} onImported={refresh} />}
+      {teamOf && <AreaHeadTeamDrawer head={teamOf} team={teams.teamOf(teamOf.id)} onClose={() => setTeamOf(null)} />}
     </main>
   )
 }

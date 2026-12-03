@@ -4,6 +4,8 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 import {
+  IconLocate,
+  IconCalendarCheck,
   IconDashboard,
   IconMap,
   IconBuildings,
@@ -21,13 +23,22 @@ import {
   IconMore,
 } from '@/components/ui/icons'
 import { useAuthStore } from '@/stores/auth-store'
-import { isAgent, isLead, isSupervisor, isPartnerManager, isAccounts, isSales, isSalesExecutive, isPermissionExecutive } from '@/lib/roles'
+import { isAgent, isLead, isSupervisor, isPartnerManager, isAccounts, isSales, isSalesExecutive, isPermissionExecutive, isFieldTech } from '@/lib/roles'
 import { MANAGE_LINKS } from '@/lib/manage-links'
 import { pickExtraNav } from '@/lib/nav-extras'
 import { MoreSheet, splitNav } from '@/components/layout/MoreSheet'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
+import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
 import { NavBadge } from '@/components/layout/NavBadge'
 import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSocietyCount'
+
+// Area heads: their team's day on the web; technicians work in the app (30 Nov 2026).
+const AREA_HEAD_NAV = [
+  { href: '/today', label: 'Today', icon: IconCalendarCheck },
+  { href: '/tracking', label: 'Team on map', icon: IconLocate },
+  { href: '/profile', label: 'Profile', icon: IconUser },
+]
+const TECHNICIAN_NAV = [{ href: '/profile', label: 'Profile', icon: IconUser }]
 
 const COVERAGE_NAV = [
   { href: '/dashboard', label: 'Home', icon: IconDashboard },
@@ -55,6 +66,8 @@ const MANAGER_NAV = [
 // Ordered deliberately: the first four are what a thumb reaches without
 // opening More, so the registry work an admin does daily comes first.
 const ADMIN_NAV = [
+  // What is waiting today across the field team (30 Nov 2026) — first, with its count.
+  { href: '/today', label: 'Today', icon: IconCalendarCheck },
   { href: '/dashboard', label: 'Home', icon: IconDashboard },
   { href: '/map', label: 'Map', icon: IconMap },
   { href: '/buildings', label: 'Buildings', icon: IconBuildings },
@@ -167,11 +180,15 @@ export function BottomNav() {
                     ? SURVEYOR_NAV
                     : role === 'MANAGER'
                       ? MANAGER_NAV
-                      : COVERAGE_NAV
+                      : role === 'AREA_HEAD'
+                        ? AREA_HEAD_NAV
+                        : role === 'TECHNICIAN'
+                          ? TECHNICIAN_NAV
+                          : COVERAGE_NAV
 
   // Customers goes AFTER the role's first four tabs, so the bar a thumb knows is unchanged and
   // Customers lands in More (a role with fewer than four tabs simply gets it last).
-  const seesCustomers = !(isAccounts(role) || isSales(role) || isPartnerManager(role) || isPermissionExecutive(role))
+  const seesCustomers = !(isAccounts(role) || isSales(role) || isPartnerManager(role) || isPermissionExecutive(role) || isFieldTech(role))
   const ROLE_NAV = seesCustomers
     ? [...BASE_NAV.slice(0, 4), CUSTOMERS_TAB, ...BASE_NAV.slice(4)]
     : BASE_NAV
@@ -188,7 +205,9 @@ export function BottomNav() {
   const overdue = useOverdueCount()
   // The admin's count of societies waiting for approval (0 for anyone else).
   const pendingSocieties = usePendingSocietyCount()
+  const todayBadge = useFieldTodayBadge()
   const badges = {
+    [TODAY_HREF]: { count: todayBadge, label: 'waiting today' },
     [OVERDUE_HREF]: { count: overdue, label: 'overdue' },
     [SOCIETIES_HREF]: { count: role === 'ADMIN' ? pendingSocieties : 0, label: 'waiting for a decision' },
   }

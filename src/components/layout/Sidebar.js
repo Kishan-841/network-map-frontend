@@ -9,6 +9,7 @@ import { apiClient } from '@/lib/api-client'
 import { useTheme } from '@/hooks/useTheme'
 import { NAV_GROUPS } from '@/lib/manage-links'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
+import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
 import { NavBadge } from '@/components/layout/NavBadge'
 import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSocietyCount'
 import {
@@ -25,6 +26,8 @@ import {
   ROLE_LABELS,
 } from '@/lib/roles'
 import {
+  IconLocate,
+  IconCalendarCheck,
   NodeMark,
   IconDashboard,
   IconMap,
@@ -47,6 +50,14 @@ import {
   IconExpand,
   IconLogout,
 } from '@/components/ui/icons'
+
+// Area heads: their team's day on the web; technicians work in the app (30 Nov 2026).
+const AREA_HEAD_NAV = [
+  { href: '/today', label: 'Today', icon: IconCalendarCheck },
+  { href: '/tracking', label: 'Team on map', icon: IconLocate },
+  { href: '/profile', label: 'Profile', icon: IconUser },
+]
+const TECHNICIAN_NAV = [{ href: '/profile', label: 'Profile', icon: IconUser }]
 
 const COVERAGE_NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard },
@@ -78,6 +89,8 @@ const MANAGER_NAV = [
  * often than they look at partners and leads, and six is what the bar holds.
  */
 const ADMIN_NAV = [
+  // What is waiting today across the field team (30 Nov 2026) — first, with its count.
+  { href: '/today', label: 'Today', icon: IconCalendarCheck },
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard },
   { href: '/map', label: 'Map', icon: IconMap },
   { href: '/buildings', label: 'Buildings', icon: IconBuildings },
@@ -251,8 +264,9 @@ export function Sidebar() {
   const { theme, toggle: toggleTheme } = useTheme()
   const overdue = useOverdueCount()
   const pendingSocieties = usePendingSocietyCount()
+  const todayBadge = useFieldTodayBadge()
   const badgeFor = (href) =>
-    href === OVERDUE_HREF ? overdue : href === SOCIETIES_HREF && role === 'ADMIN' ? pendingSocieties : 0
+    href === OVERDUE_HREF ? overdue : href === TODAY_HREF ? todayBadge : href === SOCIETIES_HREF && role === 'ADMIN' ? pendingSocieties : 0
   const NAV_ITEMS = isAgent(role)
     ? AGENT_NAV
     : isLead(role)
@@ -277,7 +291,11 @@ export function Sidebar() {
                     ? SURVEYOR_NAV
                     : role === 'MANAGER'
                       ? MANAGER_NAV
-                      : COVERAGE_NAV
+                      : role === 'AREA_HEAD'
+                        ? AREA_HEAD_NAV
+                        : role === 'TECHNICIAN'
+                          ? TECHNICIAN_NAV
+                          : COVERAGE_NAV
 
   // Fiber access is granted per user (Users → Assign accesses). Whoever holds
   // it gets the same two links the admin has, icons and all, in a group of
@@ -330,7 +348,7 @@ export function Sidebar() {
         {!collapsed && label}
         <NavBadge
           count={badgeFor(href)}
-          label={href === OVERDUE_HREF ? 'overdue' : 'waiting for approval'}
+          label={href === OVERDUE_HREF ? 'overdue' : href === TODAY_HREF ? 'waiting today' : 'waiting for approval'}
           className={collapsed ? 'absolute right-3 top-1' : 'ml-auto'}
         />
       </Link>

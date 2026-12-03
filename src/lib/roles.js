@@ -15,7 +15,18 @@ export const ROLE_LABELS = {
   TEAM_LEADER: 'Team leader',
   SALES_EXECUTIVE: 'Sales executive',
   PERMISSION_EXECUTIVE: 'Permission Executive',
+  AREA_HEAD: 'Area head',
+  TECHNICIAN: 'Technician',
 }
+
+/**
+ * Technicians and their area heads (spec 2026-11-27-technicians-01-roles). Their
+ * workspace is the staff app; on the web they reach their profile (and an area
+ * head the fibre editor, which the API lets them use).
+ */
+export const isFieldTech = (role) => role === 'AREA_HEAD' || role === 'TECHNICIAN'
+/** The web Today page (30 Nov 2026): the admin's whole company, an area head's own team. */
+export const canSeeFieldToday = (role) => role === 'ADMIN' || role === 'AREA_HEAD'
 
 export const isPermissionExecutive = (role) => role === 'PERMISSION_EXECUTIVE'
 
@@ -127,6 +138,8 @@ export const canLocateWings = (user, building) =>
 export const FIBER_ACCESS_ROLES = ['MANAGER', 'SURVEYOR', 'SUPERVISOR']
 export const canManageFiber = (user) =>
   user?.role === 'ADMIN' ||
+  // An area head edits the network by role, no tick (mirrors backend mayManageFiber).
+  user?.role === 'AREA_HEAD' ||
   (user?.canManageFiber === true && FIBER_ACCESS_ROLES.includes(user?.role))
 /**
  * Editing one closure / splitter: the fibre tick (ADMIN always), or being the
@@ -138,6 +151,15 @@ export const canEditFiberItem = (user, record) => {
   if (canManageFiber(user)) return true
   const makerId = record?.createdBy?.id ?? record?.createdById
   return Boolean(user?.id && makerId && makerId === user.id)
+}
+/**
+ * Editing one FIBRE (owner, 30 Nov 2026): the admin, or whoever created it — and they still
+ * need fibre access. Mirrors backend fiber.service assertFiberOwner.
+ */
+export const canEditFiberRecord = (user, fiber) => {
+  if (user?.role === 'ADMIN') return true
+  const makerId = fiber?.createdBy?.id ?? fiber?.createdById
+  return canManageFiber(user) && Boolean(user?.id && makerId && makerId === user.id)
 }
 /** Which per-user ticks a role can hold at all — drives Assign accesses. */
 export const ACCESS_ROLES = {
@@ -239,7 +261,11 @@ export const homePathFor = (role) =>
               ? '/sales'
               : isPermissionExecutive(role)
                 ? '/societies'
-                : '/dashboard'
+                : role === 'AREA_HEAD'
+                  ? '/today'
+                  : isFieldTech(role)
+                    ? '/profile'
+                  : '/dashboard'
 
 /** Route prefixes each role must never reach. */
 const COVERAGE_ONLY = ['/dashboard', '/admin']
@@ -273,7 +299,13 @@ const ACCOUNTS_ALLOWED = ['/payouts', '/profile']
 const SALES_ALLOWED = ['/sales', '/profile']
 /** A permission executive reaches only their society capture + profile. */
 const PERMISSION_ALLOWED = ['/societies', '/profile']
+/** Technicians: their profile on the web (they work in the app). Area heads also get Today. */
+const FIELD_TECH_ALLOWED = ['/profile']
+const AREA_HEAD_ALLOWED = ['/today', '/tracking', '/profile']
 export const isForbiddenPath = (role, pathname, user) => {
+  // Today and Team on map: admin + area heads only, whatever other rule a role falls under.
+  if (pathname === '/today' || pathname.startsWith('/today/')) return !canSeeFieldToday(role)
+  if (pathname === '/tracking' || pathname.startsWith('/tracking/')) return !canSeeFieldToday(role)
   // Society permissions are the permission executive's (their own) and the
   // admin's (everyone's, read + visit updates — the admin does not add one:
   // an admin's POST /buildings makes a coverage building). Nobody else.
@@ -302,6 +334,9 @@ export const isForbiddenPath = (role, pathname, user) => {
     const allowed = role === 'SALES_MANAGER' ? [...SALES_ALLOWED, ...SALES_MANAGER_PARTNER_HREFS] : SALES_ALLOWED
     return !allowed.some((p) => pathname.startsWith(p))
   }
+  // Allow-list: technicians and area heads reach only their profile.
+  if (role === 'AREA_HEAD') return !AREA_HEAD_ALLOWED.some((p) => pathname.startsWith(p))
+  if (isFieldTech(role)) return !FIELD_TECH_ALLOWED.some((p) => pathname.startsWith(p))
   // Allow-list: a permission executive reaches only /societies and /profile.
   if (isPermissionExecutive(role)) return !PERMISSION_ALLOWED.some((p) => pathname.startsWith(p))
   if (isAcquisition(role)) return COVERAGE_ONLY.some((p) => pathname.startsWith(p))
