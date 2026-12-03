@@ -49,13 +49,13 @@ export function StatusPill({ tone = 'muted', children }) {
 }
 
 /** A photo, or a clear "not taken" box. Opens full size in a new tab. */
-export function PhotoTile({ url, label, caption, empty = 'Not taken yet', aspect = 'aspect-[4/3]' }) {
+export function PhotoTile({ url, label, caption, alt, empty = 'Not taken yet', aspect = 'aspect-[4/3]' }) {
   return (
     <figure className="min-w-0">
       {url ? (
         <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-btn bg-line/40" title="Open full size">
           {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived link */}
-          <img src={url} alt={label} className={`${aspect} w-full object-cover transition-transform duration-200 hover:scale-[1.02]`} />
+          <img src={url} alt={alt ?? label} className={`${aspect} w-full object-cover transition-transform duration-200 hover:scale-[1.02]`} />
         </a>
       ) : (
         <div className={`${aspect} flex w-full flex-col items-center justify-center gap-1.5 rounded-btn border border-dashed border-line bg-paper text-faint`}>

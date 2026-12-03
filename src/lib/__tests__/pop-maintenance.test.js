@@ -18,3 +18,17 @@ describe('POP maintenance helpers', () => {
     expect(canDecide('APPROVED')).toEqual({ approve: false, reject: false })
   })
 })
+
+describe('slotPhotos (up to 3 per item and phase since 3 Dec 2026)', () => {
+  it('every photo of that item and phase, in the server order', async () => {
+    const { slotPhotos } = await import('../pop-maintenance')
+    const photos = [
+      { id: 'a', item: 'RACK', phase: 'BEFORE' },
+      { id: 'b', item: 'RACK', phase: 'AFTER' },
+      { id: 'c', item: 'RACK', phase: 'BEFORE' },
+    ]
+    expect(slotPhotos(photos, 'RACK', 'BEFORE').map((p) => p.id)).toEqual(['a', 'c'])
+    expect(slotPhotos(photos, 'FMS', 'AFTER')).toEqual([])
+    expect(slotPhotos(undefined, 'RACK', 'BEFORE')).toEqual([])
+  })
+})

@@ -24,3 +24,9 @@ export const canDecide = (status) => ({
   approve: status === 'SUBMITTED' || status === 'REJECTED',
   reject: status === 'SUBMITTED',
 })
+
+/** Up to 3 photos per item per phase (owner, 3 Dec 2026). */
+export const PHOTOS_PER_SLOT = 3
+
+/** Every photo of one item and phase, in the order the server gives (oldest first). */
+export const slotPhotos = (photos, item, phase) => (photos ?? []).filter((p) => p.item === item && p.phase === phase)

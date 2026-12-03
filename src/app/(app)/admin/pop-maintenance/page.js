@@ -9,7 +9,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { DataTable } from '@/components/ui/DataTable'
 import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, StatusPill, SummaryTile } from '@/components/field/FieldParts'
 import { IconChevronLeft, IconChevronRight, IconHourglass, IconLayers, IconOkCircle, IconPen, IconServer, IconXCircle } from '@/components/ui/icons'
-import { MAINTENANCE_ITEMS, MAINTENANCE_STATUS, canDecide } from '@/lib/pop-maintenance'
+import { MAINTENANCE_ITEMS, MAINTENANCE_STATUS, PHOTOS_PER_SLOT, canDecide, slotPhotos } from '@/lib/pop-maintenance'
 import { istMonth, shiftMonth } from '@/lib/attendance'
 
 /**
@@ -20,6 +20,9 @@ import { istMonth, shiftMonth } from '@/lib/attendance'
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const monthTitle = (m) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`
 const TOTAL_PHOTOS = MAINTENANCE_ITEMS.length * 2
+/** "3 Dec 10:59" — fits under a third-width tile on a phone. */
+const shortWhen = (iso) =>
+  iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', '') : null
 const when = (iso) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : null)
 
 const TONE = { DRAFT: 'muted', SUBMITTED: 'warn', APPROVED: 'ok', REJECTED: 'bad' }
@@ -34,6 +37,36 @@ const FILTERS = [
 function Pill({ status }) {
   const s = MAINTENANCE_STATUS[status]
   return s ? <StatusPill tone={TONE[status]}>{s.text}</StatusPill> : null
+}
+
+/** One phase of one item: up to 3 photos side by side (3 Dec 2026), or one empty tile. */
+function PhasePhotos({ word, photos }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between text-xs">
+        <span className="font-medium text-ink">{word}</span>
+        <span className="tabular-nums text-muted">
+          {photos.length}/{PHOTOS_PER_SLOT}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {photos.length ? (
+          photos.map((p, i) => (
+            <PhotoTile
+              key={p.id}
+              url={p.url}
+              aspect="aspect-square"
+              alt={`${word} photo ${i + 1}`}
+              label={shortWhen(p.takenAt)}
+              empty={p.deletedAt ? 'Deleted after 2 months' : 'Not taken'}
+            />
+          ))
+        ) : (
+          <PhotoTile url={null} aspect="aspect-square" empty="Not taken" />
+        )}
+      </div>
+    </div>
+  )
 }
 
 function Progress({ done }) {
@@ -79,7 +112,6 @@ function ReportDrawer({ id, onClose, onChanged }) {
     }
   }
   const can = r ? canDecide(r.status) : { approve: false, reject: false }
-  const photo = (item, phase) => r?.photos.find((p) => p.item === item && p.phase === phase)
   const footer =
     r && (can.approve || can.reject) ? (
       <div className="space-y-3">
@@ -129,13 +161,12 @@ function ReportDrawer({ id, onClose, onChanged }) {
           </Panel>
           <div className="space-y-4">
             {MAINTENANCE_ITEMS.map(({ key, label }) => {
-              const before = photo(key, 'BEFORE')
-              const after = photo(key, 'AFTER')
               return (
                 <Panel key={key} title={label}>
-                  <div className="grid grid-cols-2 gap-3">
-                    <PhotoTile url={before?.url} label="Before" caption={before ? when(before.takenAt) : null} empty={before?.deletedAt ? 'Deleted after 2 months' : 'Not taken'} />
-                    <PhotoTile url={after?.url} label="After" caption={after ? when(after.takenAt) : null} empty={after?.deletedAt ? 'Deleted after 2 months' : 'Not taken'} />
+                  <div className="space-y-4">
+                    {['BEFORE', 'AFTER'].map((phase) => (
+                      <PhasePhotos key={phase} word={phase === 'BEFORE' ? 'Before' : 'After'} photos={slotPhotos(r.photos, key, phase)} />
+                    ))}
                   </div>
                 </Panel>
               )
@@ -181,7 +212,7 @@ export default function PopMaintenancePage() {
   const columns = [
     { key: 'pop', header: 'POP', render: (r) => <p className="font-bold">{r.pop.name}</p> },
     { key: 'by', header: 'Done by', render: (r) => <span className="text-sm">{r.createdBy.name}</span> },
-    { key: 'photos', header: 'Photos', render: (r) => <Progress done={r._count.photos} /> },
+    { key: 'photos', header: 'Photos', render: (r) => <Progress done={r.slotsDone ?? r._count.photos} /> },
     { key: 'rack', header: 'Rack', render: (r) => <span className="tabular-nums text-sm">{r.rackSizeU != null ? `${r.rackSizeU} U` : '—'}</span> },
     { key: 'status', header: 'Status', render: (r) => <Pill status={r.status} /> },
   ]
@@ -193,7 +224,7 @@ export default function PopMaintenancePage() {
       </div>
       <p className="mt-1 text-sm text-muted">{r.createdBy.name}</p>
       <div className="mt-2">
-        <Progress done={r._count.photos} />
+        <Progress done={r.slotsDone ?? r._count.photos} />
       </div>
     </button>
   )
