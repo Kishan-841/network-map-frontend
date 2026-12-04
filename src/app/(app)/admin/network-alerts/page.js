@@ -127,7 +127,7 @@ export default function NetworkAlertsPage() {
   const [open, setOpen] = useState(null)
   const [showBlips, setShowBlips] = useState(false)
 
-  const query = useMemo(() => ({ state, ...TILES.find((t) => t.key === tile).query, ...(q.trim() ? { q: q.trim() } : {}), pageSize: 50 }), [state, tile, q])
+  const query = useMemo(() => ({ state, ...TILES.find((t) => t.key === tile).query, ...(q.trim() ? { q: q.trim() } : {}), pageSize: 200 }), [state, tile, q])
   const load = useCallback(() => {
     apiClient
       .get('/network-alerts', { params: query })
@@ -238,6 +238,11 @@ export default function NetworkAlertsPage() {
         renderCard={card}
         emptyState={<EmptyBox icon={IconRadioTower} title={state === 'open' ? 'No open alerts' : 'Nothing cleared today'} body="The OLT portal is copied every 2 minutes." />}
       />
+      {data && data.total > rows.length ? (
+        <p className="mt-3 text-sm text-muted">
+          Showing {rows.length} of {data.total}, fibre cuts first. Search or pick a tile to find the rest.
+        </p>
+      ) : null}
       {blips ? (
         <button type="button" onClick={() => setShowBlips((v) => !v)} className="mt-3 text-sm font-medium text-muted hover:underline">
           {showBlips ? 'Hide' : 'Show'} {blips} short blip{blips === 1 ? '' : 's'} (cleared within 10 min)
