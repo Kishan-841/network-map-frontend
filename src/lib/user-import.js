@@ -16,7 +16,7 @@ const EXACT = {
   email: ['email', 'e mail', 'email id', 'emailid', 'email address', 'mail', 'mail id', 'login', 'login id', 'login email', 'user email'],
   password: ['password', 'pass', 'pwd', 'passcode', 'pass word', 'login password'],
   role: ['role', 'designation', 'type', 'user type', 'position', 'post', 'job role'],
-  zone: ['zone', 'zones', 'zone name', 'zone names', 'area', 'areas', 'region'],
+  zone: ['zone', 'zones', 'zone name', 'zone names'],
   reportsTo: [
     'reports to', 'report to', 'reports to email', 'reporting', 'reporting to', 'reporting manager', 'manager',
     'manager email', 'tl', 'tl email', 'team lead', 'team lead email', 'team leader', 'team leader email', 'area head',
@@ -24,30 +24,36 @@ const EXACT = {
   ],
   name: ['name', 'full name', 'employee name', 'staff name', 'technician name', 'person'],
 }
+// Only on the technicians side: a sales sheet's free-text "Area" column must not turn into zones.
+const TECH_ZONE_WORDS = ['area', 'areas', 'region']
 
 // When no exact spelling matched: the first rule a header fits (zone before name, so "Zone name" is a zone).
 const LOOSE = [
   ['zone', (h) => /\bzones?\b/.test(h)],
-  ['reportsTo', (h) => /\breport|\bunder\b|\bmanager\b|\btl\b|\blead(er)?\b|\bhead\b/.test(h)],
+  ['reportsTo', (h) => /\breport|\bunder\b|\bmanager\b|\btl\b|\blead(er)?\b|\bhead\b(?! office)/.test(h)],
   ['email', (h) => /mail|\blogin\b/.test(h)],
   ['password', (h) => /pass|\bpwd\b/.test(h)],
   ['role', (h) => /\brole\b|designation/.test(h)],
-  ['name', (h) => /\bname\b/.test(h) && !/\b(user|login|file|zone)\b/.test(h)],
+  ['name', (h) => /\bname\b/.test(h) && !/\b(user|login|file|zone|reports?|tl|lead|leader|head|manager|under|supervisor)\b/.test(h)],
 ]
 
 /** Header cells → the column index of each field (-1 when absent). */
-export function mapColumns(headerCells) {
+export function mapColumns(headerCells, team = 'technicians') {
   const heads = headerCells.map(norm)
+  const exact = team === 'technicians' ? { ...EXACT, zone: [...EXACT.zone, ...TECH_ZONE_WORDS] } : EXACT
   const col = { name: -1, email: -1, password: -1, role: -1, zone: -1, reportsTo: -1 }
   const taken = new Set()
-  for (const [field, words] of Object.entries(EXACT)) {
+  for (const [field, words] of Object.entries(exact)) {
     const i = heads.findIndex((h, idx) => !taken.has(idx) && words.includes(h))
     if (i >= 0) {
       col[field] = i
       taken.add(i)
     }
   }
-  heads.forEach((h, idx) => {
+  // Loose pass: headers mentioning mail go first, so "Leader email" (not "Leader name") becomes Reports to.
+  const order = heads.map((h, idx) => idx).sort((a, b) => /mail/.test(heads[b]) - /mail/.test(heads[a]) || a - b)
+  order.forEach((idx) => {
+    const h = heads[idx]
     if (taken.has(idx) || !h) return
     const hit = LOOSE.find(([field, test]) => col[field] === -1 && test(h))
     if (hit) {
@@ -95,9 +101,13 @@ const FIELD_LABEL = { email: 'Email', password: 'Password', role: 'Role' }
  * Error when the header or a required column is missing.
  */
 export function parseUserSheet(rawRows, team) {
-  const headerIndex = rawRows.findIndex((cells) => mapColumns(cells).email >= 0)
+  // The header row: the first with an email column AND a password or role column — so a title line like
+  // "Technician list (login)" is skipped. Fall back to the first email-only row, for a precise error.
+  const cols = rawRows.map((cells) => mapColumns(cells, team))
+  let headerIndex = cols.findIndex((c) => c.email >= 0 && (c.password >= 0 || c.role >= 0))
+  if (headerIndex === -1) headerIndex = cols.findIndex((c) => c.email >= 0)
   if (headerIndex === -1) throw new Error('No header row found — the sheet needs an "Email" column')
-  const col = mapColumns(rawRows[headerIndex])
+  const col = cols[headerIndex]
   for (const field of ['email', 'password', 'role']) {
     if (col[field] === -1) throw new Error(`Missing required column: ${FIELD_LABEL[field]}`)
   }
@@ -124,4 +134,9 @@ export function parseUserSheet(rawRows, team) {
     })
   })
   return { rows }
+}
+
+/** Role words in the sheet that the chosen team doesn't use (distinct, as typed). The import is blocked while any remain. */
+export function unknownRoles(rows) {
+  return [...new Set(rows.filter((r) => !r.role).map((r) => r.roleRaw || '(blank)'))]
 }

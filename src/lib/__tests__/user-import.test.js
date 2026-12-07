@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { canonRole, mapColumns, nameFromEmail, parseUserSheet } from '../user-import'
+import { canonRole, mapColumns, nameFromEmail, parseUserSheet, unknownRoles } from '../user-import'
 
 // Users → Import users (spec docs/superpowers/specs/2026-12-07-technician-bulk-import-design.md).
 describe('mapColumns', () => {
@@ -67,5 +67,38 @@ describe('parseUserSheet', () => {
     expect(() => parseUserSheet([['Name', 'Phone']], 'technicians')).toThrow(/Email/)
     expect(() => parseUserSheet([['Email', 'Role']], 'technicians')).toThrow(/Password/)
     expect(() => parseUserSheet([['Email', 'Password']], 'technicians')).toThrow(/Role/)
+  })
+})
+
+// Final review fixes (7 Dec 2026).
+describe('review fixes', () => {
+  it('a title line mentioning login/mail is not taken as the header', () => {
+    const { rows } = parseUserSheet(
+      [['Technician list (login)'], ['Email', 'Password', 'Role'], ['a@x.in', 'Passw0rd1', 'Technician']],
+      'technicians',
+    )
+    expect(rows).toHaveLength(1)
+    expect(rows[0].email).toBe('a@x.in')
+  })
+  it('"Reports to (name)" is not the name, and "Leader email" beats "Leader name" for reports-to', () => {
+    const a = mapColumns(['Email', 'Password', 'Role', 'Reports to (name)', 'Reports to email'])
+    expect(a.name).toBe(-1)
+    expect(a.reportsTo).toBe(4)
+    const b = mapColumns(['Email', 'Password', 'Role', 'Leader name', 'Leader email'])
+    expect(b.reportsTo).toBe(4)
+    expect(b.name).toBe(-1)
+  })
+  it('"Head office" is not reports-to', () => {
+    expect(mapColumns(['Mobile', 'Email', 'Password', 'Role', 'Head office']).reportsTo).toBe(-1)
+  })
+  it('on the sales side, Area / Region are not the zone column (only on the technicians side)', () => {
+    expect(mapColumns(['Email', 'Area'], 'sales').zone).toBe(-1)
+    expect(mapColumns(['Email', 'Zone'], 'sales').zone).toBe(1)
+    expect(mapColumns(['Email', 'Area'], 'technicians').zone).toBe(1)
+  })
+  it('a role word the chosen team does not use is flagged, never sent through', () => {
+    const { rows } = parseUserSheet([['Email', 'Password', 'Role'], ['a@x.in', 'p', 'Sales manager']], 'technicians')
+    expect(rows[0].role).toBeNull()
+    expect(unknownRoles(rows)).toEqual(['Sales manager'])
   })
 })

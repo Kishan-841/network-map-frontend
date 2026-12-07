@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react'
 import { apiClient, getApiErrorMessage } from '@/lib/api-client'
 import { parseSpreadsheet, downloadCsvTemplate } from '@/lib/spreadsheet'
-import { parseUserSheet } from '@/lib/user-import'
+import { parseUserSheet, unknownRoles } from '@/lib/user-import'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { IconUpload, IconOkCircle, IconWarn } from '@/components/ui/icons'
@@ -90,12 +90,11 @@ export function ImportUsersModal({ onClose, onImported }) {
     setRowErrors(null)
     try {
       const res = await apiClient.post('/users/bulk', {
-        users: rows.map(({ name, email, password, role, roleRaw, reportsTo, zoneNames }) => ({
+        users: rows.map(({ name, email, password, role, reportsTo, zoneNames }) => ({
           name,
           email,
           password,
-          // An unknown role word goes as typed, so the server's error names it.
-          role: role ?? roleRaw,
+          role,
           reportsToEmail: reportsTo,
           zoneNames,
         })),
@@ -114,13 +113,14 @@ export function ImportUsersModal({ onClose, onImported }) {
     }
   }
 
+  const badRoles = rows ? unknownRoles(rows) : []
   const footer =
     rows && !result ? (
       <div className="flex gap-3">
         <Button variant="secondary" className="flex-1" onClick={reset}>
           Back
         </Button>
-        <Button className="flex-1" disabled={rows.length === 0} loading={busy} onClick={handleImport}>
+        <Button className="flex-1" disabled={rows.length === 0 || badRoles.length > 0} loading={busy} onClick={handleImport}>
           Create {rows.length} user{rows.length === 1 ? '' : 's'}
         </Button>
       </div>
@@ -219,6 +219,14 @@ export function ImportUsersModal({ onClose, onImported }) {
               </tbody>
             </table>
           </div>
+          {badRoles.length > 0 && (
+            <p className="rounded-btn bg-bad-tint px-4 py-3 text-sm font-normal text-bad">
+              {`${badRoles.join(', ')} ${badRoles.length === 1 ? "isn't a role" : "aren't roles"} for ${TEAMS[team].label}. `}
+              {team === 'technicians'
+                ? 'Use TL / Area head or Technician — or go Back and pick Sales team.'
+                : 'Use Sales manager, Team leader or Sales executive — or go Back and pick Technicians.'}
+            </p>
+          )}
           {rowErrors && (
             <div className="rounded-btn bg-bad-tint/50 p-3">
               <p className="mb-1 flex items-center gap-2 text-xs font-medium text-bad">
