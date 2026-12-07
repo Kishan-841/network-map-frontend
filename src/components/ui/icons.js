@@ -18,6 +18,8 @@ export {
   CircleX as IconXCircle,
   Server as IconServer,
   Zap as IconZap,
+  Unplug as IconUnplug,
+  RadioTower as IconRadioTower,
   ClipboardList as IconTeamPlan,
   House as IconHome,
   Triangle as IconTriangle,
