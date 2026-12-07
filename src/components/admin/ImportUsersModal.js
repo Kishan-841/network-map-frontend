@@ -3,72 +3,53 @@
 import { useRef, useState } from 'react'
 import { apiClient, getApiErrorMessage } from '@/lib/api-client'
 import { parseSpreadsheet, downloadCsvTemplate } from '@/lib/spreadsheet'
+import { parseUserSheet } from '@/lib/user-import'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { IconUpload, IconOkCircle, IconWarn } from '@/components/ui/icons'
 
 const MAX_ROWS = 500
 
-// Columns matched by header text (any order, extra columns ignored).
-const HEADERS = {
-  name: /name/i,
-  email: /e-?mail/i,
-  password: /pass/i,
-  role: /role/i,
-  reportsTo: /reports?\s*to|reporting/i,
-}
-
 const ROLE_LABEL = {
   SALES_MANAGER: 'Sales manager',
   TEAM_LEADER: 'Team leader',
   SALES_EXECUTIVE: 'Sales executive',
-}
-const ROLE_ALIASES = {
-  'sales manager': 'SALES_MANAGER',
-  sales_manager: 'SALES_MANAGER',
-  'team leader': 'TEAM_LEADER',
-  team_leader: 'TEAM_LEADER',
-  'sales executive': 'SALES_EXECUTIVE',
-  sales_executive: 'SALES_EXECUTIVE',
+  AREA_HEAD: 'Area head',
+  TECHNICIAN: 'Technician',
 }
 
-/** Raw sheet rows → [{name, email, password, role, reportsTo, row}] via the header row. */
-function parseRows(rawRows) {
-  const headerIndex = rawRows.findIndex((cells) => cells.some((c) => HEADERS.email.test(c)))
-  if (headerIndex === -1) throw new Error('No header row found — the sheet needs an "Email" column')
-  const headerCells = rawRows[headerIndex]
-  const col = {}
-  for (const [key, re] of Object.entries(HEADERS)) col[key] = headerCells.findIndex((c) => re.test(c))
-  for (const required of ['name', 'email', 'password', 'role']) {
-    if (col[required] === -1) throw new Error(`Missing required column: ${required[0].toUpperCase() + required.slice(1)}`)
-  }
-  const cell = (cells, key) => (col[key] >= 0 ? (cells[col[key]] ?? '').trim() : '')
-  return rawRows
-    .slice(headerIndex + 1)
-    .map((cells, index) => ({ cells, row: index + 1 }))
-    // Drop blank/footer lines — a real row has at least a name or an email.
-    .filter(({ cells }) => cell(cells, 'name') || cell(cells, 'email'))
-    .map(({ cells, row }) => ({
-      name: cell(cells, 'name'),
-      email: cell(cells, 'email'),
-      password: cell(cells, 'password'),
-      role: cell(cells, 'role'),
-      reportsTo: cell(cells, 'reportsTo'),
-      row,
-    }))
+const TEAMS = {
+  sales: {
+    label: 'Sales team',
+    template: [
+      'sales-team-template.csv',
+      'Name,Email,Password,Role,Reports To\n' +
+        'Asha Manager,asha@isp.local,Passw0rd1,Sales manager,\n' +
+        'Ravi Leader,ravi@isp.local,Passw0rd1,Team leader,asha@isp.local\n' +
+        'Neha Exec,neha@isp.local,Passw0rd1,Sales executive,ravi@isp.local\n',
+    ],
+  },
+  technicians: {
+    label: 'Technicians',
+    template: [
+      'technicians-template.csv',
+      'Email,Password,Zone,Role,Reports To\n' +
+        'ravi.patil@isp.local,Passw0rd1,"Kothrud, Baner",TL,\n' +
+        'amit.shinde@isp.local,Passw0rd1,Kothrud,Technician,ravi.patil@isp.local\n' +
+        'neha.more@isp.local,Passw0rd1,,Technician,ravi.patil@isp.local\n',
+    ],
+  },
 }
-
-const canonRole = (raw) => ROLE_ALIASES[(raw ?? '').trim().toLowerCase()] ?? null
 
 /**
- * Admin bulk create of the field-sales hierarchy from a sheet:
- * Name | Email | Password | Role | Reports To (email). A team leader's
- * "Reports To" is their sales manager's email; an executive's is their team
- * leader's email. The server validates all-or-nothing and returns per-row
- * errors, so nothing is created unless every row is valid.
+ * Admin bulk create from a sheet, for the sales team or the technicians (7 Dec 2026, spec
+ * 2026-12-07-technician-bulk-import-design). Columns are found by header in any order (lib/user-import); the team
+ * switch decides what role words mean. The server validates all-or-nothing and returns per-row errors, so nothing
+ * is created unless every row is valid.
  */
 export function ImportUsersModal({ onClose, onImported }) {
   const fileInputRef = useRef(null)
+  const [team, setTeam] = useState('technicians')
   const [rows, setRows] = useState(null)
   const [result, setResult] = useState(null) // { created } on success
   const [rowErrors, setRowErrors] = useState(null) // [{ row, email, message }]
@@ -94,7 +75,7 @@ export function ImportUsersModal({ onClose, onImported }) {
     setError(null)
     setRowErrors(null)
     try {
-      const parsed = parseRows(await parseSpreadsheet(file))
+      const parsed = parseUserSheet(await parseSpreadsheet(file), team).rows
       if (parsed.length === 0) throw new Error('No data rows found in the file')
       if (parsed.length > MAX_ROWS) throw new Error(`Too many rows — up to ${MAX_ROWS} per file. Please split the file.`)
       setRows(parsed)
@@ -109,12 +90,14 @@ export function ImportUsersModal({ onClose, onImported }) {
     setRowErrors(null)
     try {
       const res = await apiClient.post('/users/bulk', {
-        users: rows.map(({ name, email, password, role, reportsTo }) => ({
+        users: rows.map(({ name, email, password, role, roleRaw, reportsTo, zoneNames }) => ({
           name,
           email,
           password,
-          role,
+          // An unknown role word goes as typed, so the server's error names it.
+          role: role ?? roleRaw,
           reportsToEmail: reportsTo,
+          zoneNames,
         })),
       })
       const data = res.data.data
@@ -148,33 +131,47 @@ export function ImportUsersModal({ onClose, onImported }) {
     ) : null
 
   return (
-    <Modal open onClose={close} title="Import sales team" footer={footer}>
+    <Modal open onClose={close} title="Import users" footer={footer}>
       {/* Pick */}
       {!rows && !result && (
         <div className="flex flex-col gap-4">
-          <p className="text-sm font-normal text-muted">
-            Upload a .xlsx or .csv with columns <b>Name</b>, <b>Email</b>, <b>Password</b>, <b>Role</b> and{' '}
-            <b>Reports To</b>. Role is <b>Sales manager</b>, <b>Team leader</b> or <b>Sales executive</b>. A team
-            leader&apos;s <b>Reports To</b> is their sales manager&apos;s email; a sales executive&apos;s is their team
-            leader&apos;s email (their manager is set automatically). A manager leaves Reports To blank. You can create a
-            whole team in one file — references may point to people in the same file or already in the system.
-          </p>
+          <div className="inline-flex self-start rounded-full border border-line bg-paper p-1 text-sm" role="tablist" aria-label="Which team">
+            {Object.entries(TEAMS).map(([key, t]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={team === key}
+                onClick={() => setTeam(key)}
+                className={`rounded-full px-4 py-1.5 font-medium ${team === key ? 'bg-card text-ink shadow-soft' : 'text-muted hover:text-ink'}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {team === 'technicians' ? (
+            <p className="text-sm font-normal text-muted">
+              Upload a .xlsx or .csv with <b>Email</b>, <b>Password</b>, <b>Role</b>, <b>Zone</b> and <b>Reports To</b>, in
+              any order — names like &quot;E-mail&quot;, &quot;Designation&quot;, &quot;Zones&quot; or &quot;TL&quot; work too. Role is{' '}
+              <b>TL</b> / <b>Area head</b> or <b>Technician</b>. A technician&apos;s Reports To is their TL&apos;s email (in
+              this file or already in the system). Zone holds one or more zone names separated by commas; a technician
+              with no zone gets their TL&apos;s zones. A Name column is optional — without it the name comes from the
+              email.
+            </p>
+          ) : (
+            <p className="text-sm font-normal text-muted">
+              Upload a .xlsx or .csv with <b>Name</b>, <b>Email</b>, <b>Password</b>, <b>Role</b> and <b>Reports To</b>,
+              in any order. Role is <b>Sales manager</b>, <b>Team leader</b> or <b>Sales executive</b>. A team
+              leader&apos;s Reports To is their sales manager&apos;s email; a sales executive&apos;s is their team
+              leader&apos;s email (their manager is set automatically). A manager leaves Reports To blank. References may
+              point to people in the same file or already in the system.
+            </p>
+          )}
           <input ref={fileInputRef} type="file" accept=".xlsx,.csv" onChange={handleFile} className="hidden" />
           <Button fullWidth onClick={() => fileInputRef.current?.click()}>
             <IconUpload className="h-4.5 w-4.5" /> Choose file
           </Button>
-          <button
-            onClick={() =>
-              downloadCsvTemplate(
-                'sales-team-template.csv',
-                'Name,Email,Password,Role,Reports To\n' +
-                  'Asha Manager,asha@isp.local,Passw0rd1,Sales manager,\n' +
-                  'Ravi Leader,ravi@isp.local,Passw0rd1,Team leader,asha@isp.local\n' +
-                  'Neha Exec,neha@isp.local,Passw0rd1,Sales executive,ravi@isp.local\n',
-              )
-            }
-            className="text-sm font-medium text-fiber hover:underline"
-          >
+          <button onClick={() => downloadCsvTemplate(...TEAMS[team].template)} className="text-sm font-medium text-fiber hover:underline">
             Download CSV template
           </button>
           {error && <p className="rounded-btn bg-bad-tint px-4 py-3 text-sm font-normal text-bad">{error}</p>}
@@ -185,34 +182,37 @@ export function ImportUsersModal({ onClose, onImported }) {
       {rows && !result && (
         <div className="flex flex-col gap-3">
           <p className="text-sm font-normal text-muted">
-            <b>{rows.length}</b> row{rows.length === 1 ? '' : 's'} ready. They&apos;re created only if every row is
-            valid.
+            <b>{rows.length}</b>
+            {` row${rows.length === 1 ? '' : 's'} ready. They're created only if every row is valid.`}
           </p>
-          <div className="max-h-64 overflow-y-auto rounded-btn border border-line">
+          <div className="max-h-64 overflow-auto rounded-btn border border-line">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-paper text-faint">
                 <tr>
-                  <th className="px-3 py-2">Name</th>
-                  <th className="px-3 py-2">Email</th>
+                  <th className="px-3 py-2">Person</th>
                   <th className="px-3 py-2">Role</th>
+                  <th className="px-3 py-2">Zone</th>
                   <th className="px-3 py-2">Reports to</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const role = canonRole(r.role)
+                  const role = r.role
                   return (
                     <tr key={r.row}>
-                      <td className="truncate px-3 py-1.5 font-medium">{r.name || '—'}</td>
-                      <td className="truncate px-3 py-1.5">{r.email || '—'}</td>
-                      <td className="truncate px-3 py-1.5">
+                      <td className="max-w-44 px-3 py-1.5">
+                        <div className="truncate font-medium">{r.name || '—'}</div>
+                        <div className="truncate text-muted">{r.email || <span className="text-bad">no email</span>}</div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5">
                         {role ? (
                           ROLE_LABEL[role]
                         ) : (
-                          <span className="text-bad">{r.role || 'missing'}</span>
+                          <span className="text-bad">{r.roleRaw || 'missing'}</span>
                         )}
                       </td>
-                      <td className="truncate px-3 py-1.5">{r.reportsTo || '—'}</td>
+                      <td className="px-3 py-1.5">{r.zoneNames.join(', ') || (role === 'TECHNICIAN' ? 'TL’s zones' : '—')}</td>
+                      <td className="max-w-40 truncate px-3 py-1.5">{r.reportsTo || '—'}</td>
                     </tr>
                   )
                 })}
@@ -228,7 +228,8 @@ export function ImportUsersModal({ onClose, onImported }) {
               <ul className="max-h-40 overflow-y-auto text-xs font-normal text-bad">
                 {rowErrors.map((e, i) => (
                   <li key={`${e.row}-${i}`}>
-                    Row {e.row}
+                    {/* The server counts uploaded rows; show the line in the sheet. */}
+                    Row {rows[e.row - 1]?.row ?? e.row}
                     {e.email ? ` (${e.email})` : ''}: {e.message}
                   </li>
                 ))}

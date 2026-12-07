@@ -692,7 +692,7 @@ export default function AdminUsersPage() {
             onClick={() => setImportOpen(true)}
             className="inline-flex items-center gap-2 rounded-btn border border-line bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:border-fiber/50"
           >
-            <IconUpload className="h-4 w-4" /> Import sales team
+            <IconUpload className="h-4 w-4" /> Import users
           </button>
           <button
             onClick={() => setBulkAssignOpen(true)}
