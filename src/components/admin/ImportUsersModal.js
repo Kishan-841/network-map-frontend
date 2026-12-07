@@ -153,8 +153,8 @@ export function ImportUsersModal({ onClose, onImported }) {
             <p className="text-sm font-normal text-muted">
               Upload a .xlsx or .csv with <b>Email</b>, <b>Password</b>, <b>Role</b>, <b>Zone</b> and <b>Reports To</b>, in
               any order — names like &quot;E-mail&quot;, &quot;Designation&quot;, &quot;Zones&quot; or &quot;TL&quot; work too. Role is{' '}
-              <b>TL</b> / <b>Area head</b> or <b>Technician</b>. A technician&apos;s Reports To is their TL&apos;s email (in
-              this file or already in the system). Zone holds one or more zone names separated by commas; a technician
+              <b>TL</b> / <b>Area head</b> or <b>Technician</b>. A technician&apos;s Reports To is their TL&apos;s email or full
+              name (in this file or already in the system). Zone holds one or more zone names separated by commas; a technician
               with no zone gets their TL&apos;s zones. A Name column is optional — without it the name comes from the
               email.
             </p>
