@@ -535,7 +535,9 @@ function BuildingsList() {
               : 'Buildings your agents log will appear here.'
             : zoneless
               ? 'Buildings in your zones will appear here once an admin gives you zones.'
-              : 'Capture your first building from its entrance to start the registry.'}
+              : !mayAct
+                ? 'No buildings yet.'
+                : 'Capture your first building from its entrance to start the registry.'}
       </p>
       {!debouncedSearch && !zoneless && mayAct && (
         <Link

@@ -19,7 +19,7 @@ import { CustomersLink } from '@/components/customers/CustomersLink'
 import { useDetail } from './useDetail'
 import { useAuthStore } from '@/stores/auth-store'
 import { isSociety } from '@/lib/society'
-import { canAct } from '@/lib/roles'
+import { canAct, isReadOnly } from '@/lib/roles'
 import { SocietyBadge } from '@/components/societies/SocietyBadge'
 import { SocietyMaterials } from '@/components/societies/SocietyMaterials'
 
@@ -135,7 +135,8 @@ export default function BuildingDetails({ id, onOpen, onCentre }) {
         />
       </Section>
 
-      {isSociety(b) && <SocietyMaterials buildingId={b.id} />}
+      {/* Permission-survey materials are not a READ_ONLY area (the API refuses them). */}
+      {isSociety(b) && !isReadOnly(role) && <SocietyMaterials buildingId={b.id} />}
 
       <LocationBlock latitude={b.latitude} longitude={b.longitude} onCentre={onCentre} />
 
