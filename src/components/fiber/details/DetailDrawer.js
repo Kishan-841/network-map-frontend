@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { canEditFiberItem, canManageFiber } from '@/lib/roles'
+import { canAct, canEditFiberItem, canManageFiber } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 import { IconArrowLeft, IconClose } from '@/components/ui/icons'
 import PopDetails from './PopDetails'
@@ -43,7 +43,8 @@ export default function DetailDrawer({ stack, onOpen, onBack, onClose, onCentre,
   // map passes readOnly to people without the tick — their own work stays
   // editable even there.
   const isMaker = (record) => Boolean(user?.id) && (record?.createdBy?.id ?? record?.createdById) === user.id
-  const canEditItem = (record) => isMaker(record) || (!readOnly && canEditFiberItem(user, record))
+  // A view-only login (READ_ONLY) edits nothing, whatever else is true.
+  const canEditItem = (record) => canAct(user) && (isMaker(record) || (!readOnly && canEditFiberItem(user, record)))
   const panelRef = useRef(null)
   // The outside-press listeners must ignore the tail of the very gesture that
   // opened the drawer. On touch, a map marker opens the drawer on `touchend`

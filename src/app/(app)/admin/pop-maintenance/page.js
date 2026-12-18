@@ -11,6 +11,8 @@ import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, StatusPill, SummaryTile 
 import { IconChevronLeft, IconChevronRight, IconHourglass, IconLayers, IconOkCircle, IconPen, IconServer, IconXCircle } from '@/components/ui/icons'
 import { MAINTENANCE_ITEMS, MAINTENANCE_STATUS, PHOTOS_PER_SLOT, canDecide, slotPhotos } from '@/lib/pop-maintenance'
 import { istMonth, shiftMonth } from '@/lib/attendance'
+import { canAct } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * POP maintenance for the admin (spec docs/superpowers/specs/2026-11-27-technicians-03-pop-maintenance-design.md):
@@ -84,6 +86,7 @@ function Progress({ done }) {
 }
 
 function ReportDrawer({ id, onClose, onChanged }) {
+  const mayAct = canAct(useAuthStore((s) => s.user))
   const [r, setR] = useState(null)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -111,7 +114,8 @@ function ReportDrawer({ id, onClose, onChanged }) {
       setBusy(false)
     }
   }
-  const can = r ? canDecide(r.status) : { approve: false, reject: false }
+  // A view-only login (READ_ONLY) reads the report and decides nothing.
+  const can = r && mayAct ? canDecide(r.status) : { approve: false, reject: false }
   const footer =
     r && (can.approve || can.reject) ? (
       <div className="space-y-3">

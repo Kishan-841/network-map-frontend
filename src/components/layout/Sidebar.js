@@ -11,11 +11,14 @@ import { NAV_GROUPS } from '@/lib/manage-links'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
 import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
 import { NavBadge } from '@/components/layout/NavBadge'
+import { ViewOnlyBadge } from '@/components/layout/ViewOnlyBadge'
 import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSocietyCount'
 import {
   isAgent,
   isLead,
   isSupervisor,
+  isReadOnly,
+  readOnlyNavFor,
   isPartnerManager,
   isAccounts,
   isSales,
@@ -121,6 +124,12 @@ const SUPERVISOR_NAV = [
   { href: '/map', label: 'Map', icon: IconMap },
   { href: '/buildings', label: 'All buildings', icon: IconBuildings },
   { href: '/customers', label: 'Customers', icon: IconUsers },
+  { href: '/profile', label: 'Profile', icon: IconUser },
+]
+// View-only login: map and buildings here, the network pages in a group below.
+const READ_ONLY_NAV = [
+  { href: '/map', label: 'Map', icon: IconMap },
+  { href: '/buildings', label: 'Buildings', icon: IconBuildings },
   { href: '/profile', label: 'Profile', icon: IconUser },
 ]
 const LEAD_NAV = [
@@ -271,7 +280,9 @@ export function Sidebar() {
     ? AGENT_NAV
     : isLead(role)
       ? LEAD_NAV
-      : isSupervisor(role)
+      : isReadOnly(role)
+        ? READ_ONLY_NAV
+        : isSupervisor(role)
         ? SUPERVISOR_NAV
         : isAccounts(role)
           ? ACCOUNTS_NAV
@@ -300,7 +311,7 @@ export function Sidebar() {
   // Fiber access is granted per user (Users → Assign accesses). Whoever holds
   // it gets the same two links the admin has, icons and all, in a group of
   // their own — looked up from NAV_GROUPS so the two can't drift apart.
-  const fiberHrefs = fiberNavFor(user).map((item) => item.href)
+  const fiberHrefs = [...fiberNavFor(user).map((i) => i.href), ...readOnlyNavFor(user)]
   const FIBER_ITEMS = NAV_GROUPS.flatMap((group) => group.items).filter((item) =>
     fiberHrefs.includes(item.href),
   )
@@ -384,6 +395,8 @@ export function Sidebar() {
               <p className="truncate text-xs font-normal text-neutral-content/50">
                 Field survey console
               </p>
+              {/* Why a READ_ONLY login sees no buttons. */}
+              {isReadOnly(role) && <ViewOnlyBadge onDark className="mt-1.5" />}
             </div>
           </div>
           <button

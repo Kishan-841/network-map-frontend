@@ -6,7 +6,7 @@ import { uploadFile } from '@/lib/upload'
 import { useAuthStore } from '@/stores/auth-store'
 import { isSociety } from '@/lib/society'
 import { IconDoc, IconCamera } from '@/components/ui/icons'
-import { canManageBuildings } from '@/lib/roles'
+import { canAct, canManageBuildings } from '@/lib/roles'
 
 /**
  * Read URLs arrive presigned (…jpg?X-Amz-Signature=…), so the extension lives
@@ -37,12 +37,16 @@ export function PhotoManager({ building, onChanged, cardAtXl = false }) {
   const user = useAuthStore((s) => s.user)
   const role = user?.role
   const isManager = canManageBuildings(role)
-  const canDelete = isManager || building?.createdById === user?.id
+  // A view-only login (READ_ONLY) neither adds nor deletes — it only looks.
+  const mayAct = canAct(user)
+  const canDelete = mayAct && (isManager || building?.createdById === user?.id)
   // A society's permission letter changes only through its executive's Edit
   // details (the photo routes refuse it), so it is neither added nor deleted here.
   const society = isSociety(building)
   const lockedType = (type) => society && type === 'PERMISSION_LETTER'
-  const addOptions = ADD_OPTIONS.filter((option) => (!option.managerOnly || isManager) && !lockedType(option.type))
+  const addOptions = mayAct
+    ? ADD_OPTIONS.filter((option) => (!option.managerOnly || isManager) && !lockedType(option.type))
+    : []
   const fileInputRef = useRef(null)
   const [pendingType, setPendingType] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -85,6 +89,9 @@ export function PhotoManager({ building, onChanged, cardAtXl = false }) {
       setBusy(false)
     }
   }
+
+  // Nothing to show and nothing to add: no empty "Documents" heading for a view-only login.
+  if (!mayAct && !building.photos?.length) return null
 
   return (
     <section className={`mt-5 ${x('xl:mt-0 xl:rounded-card xl:bg-card xl:p-5 xl:shadow-soft')}`}>

@@ -9,7 +9,7 @@ import { useZones } from '@/hooks/useZones'
 import { useFibers } from '@/hooks/useFibers'
 import { usePops } from '@/hooks/usePops'
 import { useAuthStore } from '@/stores/auth-store'
-import { canManageFiber, isAcquisition } from '@/lib/roles'
+import { canAct, canManageFiber, isAcquisition } from '@/lib/roles'
 import { AcquisitionMap } from '@/components/map/AcquisitionMap'
 import { FilterSheet } from '@/components/map/FilterSheet'
 import { useDetailStack } from '@/components/fiber/details/useDetailStack'
@@ -220,7 +220,8 @@ function CoverageMapPage() {
         onApply={setFilters}
         onClose={() => setFiltersOpen(false)}
       />
-      {!details.current && <Fab href="/buildings/add" label="Add Building" />}
+      {/* A view-only login (READ_ONLY) adds nothing. */}
+      {!details.current && canAct(user) && <Fab href="/buildings/add" label="Add Building" />}
     </div>
   )
 }

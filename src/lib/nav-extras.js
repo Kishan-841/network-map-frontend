@@ -1,4 +1,4 @@
-import { canManageFiber, FIBER_PAGE_HREFS, partnerNavFor } from './roles'
+import { isAccounts, isSales, isPartnerManager, isPermissionExecutive, isFieldTech, isReadOnly, canManageFiber, FIBER_PAGE_HREFS, partnerNavFor, readOnlyNavFor } from './roles'
 
 /**
  * What goes behind the bottom bar's "More" tab, beyond the role's own tabs.
@@ -19,7 +19,23 @@ export function pickExtraNav(links, user, taken = []) {
   if (user?.role === 'ADMIN') return (links ?? []).filter((link) => !taken.includes(link.href))
   // Pages this user was given on top of their role: the fiber pages for a
   // ticked user, the partner-network pages for a sales manager.
-  const hrefs = [...(canManageFiber(user) ? FIBER_PAGE_HREFS : []), ...partnerNavFor(user?.role)]
+  const hrefs = [...(canManageFiber(user) ? FIBER_PAGE_HREFS : []), ...partnerNavFor(user?.role), ...readOnlyNavFor(user)]
   if (hrefs.length === 0) return []
   return (links ?? []).filter((link) => hrefs.includes(link.href) && !taken.includes(link.href))
+}
+
+/**
+ * The role's own tabs with Customers slotted AFTER the first four (so the bar a thumb knows is
+ * unchanged and Customers lands in More). Roles with no customer access keep their tabs as they are.
+ */
+export function roleNavWithCustomers(role, baseNav, customersTab) {
+  const seesCustomers = !(
+    isAccounts(role) ||
+    isSales(role) ||
+    isPartnerManager(role) ||
+    isPermissionExecutive(role) ||
+    isFieldTech(role) ||
+    isReadOnly(role)
+  )
+  return seesCustomers ? [...baseNav.slice(0, 4), customersTab, ...baseNav.slice(4)] : baseNav
 }

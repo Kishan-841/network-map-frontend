@@ -11,7 +11,7 @@ import { useSplitters, invalidateSplitters } from '@/hooks/useSplitters'
 import { invalidateClosures } from '@/hooks/useClosures'
 import { Button } from '@/components/ui/Button'
 import { IconPlus } from '@/components/ui/icons'
-import { canManageFiber } from '@/lib/roles'
+import { canManageFiber, isReadOnly, seesAsAdmin } from '@/lib/roles'
 import NewSplitterPanel from '@/components/fiber/NewSplitterPanel'
 import { RATIO_LABELS, splitterColor } from '@/lib/fiber/constants'
 import { splitterWhere } from '@/lib/fiber/splitter-place'
@@ -32,7 +32,8 @@ const portsLabel = (s) => `${s.portsUsed} / ${s.portsTotal}`
 
 export default function AdminSplittersPage() {
   const user = useAuthStore((s) => s.user)
-  const isAdmin = user?.role === 'ADMIN'
+  // A view-only login (READ_ONLY) reads the admin's list too.
+  const isAdmin = seesAsAdmin(user)
   const canManage = canManageFiber(user)
   // The "New splitter" panel takes over the page while it is open.
   const [adding, setAdding] = useState(false)
@@ -74,7 +75,8 @@ export default function AdminSplittersPage() {
         eyebrow="Administration"
         title="Splitters"
         sub={isAdmin ? 'Every splitter on the network' : "Splitters on your zones' cables, and any you added"}
-        backHref="/dashboard"
+        // A view-only login has no Dashboard to go back to.
+        backHref={isReadOnly(user?.role) ? undefined : '/dashboard'}
         backLabel="Dashboard"
         action={
           canManage &&

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { pickExtraNav } from '../nav-extras'
+import { pickExtraNav, roleNavWithCustomers } from '../nav-extras'
+import { isForbiddenPath } from '../roles'
 
 // Shaped like MANAGE_LINKS, minus the icons (this module never touches them).
 const LINKS = [
@@ -69,5 +70,31 @@ describe('pickExtraNav', () => {
   it('the rest of the sales team gets none of them', () => {
     expect(pickExtraNav(LINKS, user('TEAM_LEADER'))).toEqual([])
     expect(pickExtraNav(LINKS, user('SALES_EXECUTIVE'))).toEqual([])
+  })
+})
+
+describe('pickExtraNav for READ_ONLY', () => {
+  it('gives the admin network pages and nothing else', () => {
+    const hrefs = pickExtraNav(LINKS, user('READ_ONLY')).map((i) => i.href)
+    expect(hrefs).toEqual(['/admin/fiber', '/admin/pops', '/admin/closures'])
+    expect(hrefs).not.toContain('/admin/users')
+  })
+})
+
+describe('roleNavWithCustomers for READ_ONLY', () => {
+  const base = [{ href: '/map' }, { href: '/buildings' }, { href: '/profile' }]
+  const customers = { href: '/customers' }
+  it('never adds Customers or another forbidden tab', () => {
+    const nav = roleNavWithCustomers('READ_ONLY', base, customers)
+    const all = [...nav, ...pickExtraNav(LINKS.concat([{ href: '/admin/attendance' }, { href: '/tracking' }]), user('READ_ONLY'), nav.map((i) => i.href))]
+    for (const bad of ['/customers', '/today', '/tracking', '/admin/attendance']) {
+      expect(all.map((i) => i.href)).not.toContain(bad)
+    }
+    for (const i of all) expect(isForbiddenPath('READ_ONLY', i.href)).toBe(false)
+  })
+  it('still adds Customers after the first four tabs for a coverage role', () => {
+    const four = [{ href: '/a' }, { href: '/b' }, { href: '/c' }, { href: '/d' }, { href: '/e' }]
+    expect(roleNavWithCustomers('SURVEYOR', four, customers).map((i) => i.href)).toEqual(['/a', '/b', '/c', '/d', '/customers', '/e'])
+    expect(roleNavWithCustomers('ACCOUNTS', four, customers)).toEqual(four)
   })
 })

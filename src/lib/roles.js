@@ -17,6 +17,7 @@ export const ROLE_LABELS = {
   PERMISSION_EXECUTIVE: 'Permission Executive',
   AREA_HEAD: 'Area head',
   TECHNICIAN: 'Technician',
+  READ_ONLY: 'Read only',
 }
 
 /**
@@ -27,6 +28,37 @@ export const ROLE_LABELS = {
 export const isFieldTech = (role) => role === 'AREA_HEAD' || role === 'TECHNICIAN'
 /** The web Today page (30 Nov 2026): the admin's whole company, an area head's own team. */
 export const canSeeFieldToday = (role) => role === 'ADMIN' || role === 'AREA_HEAD'
+
+/**
+ * A view-only login (spec 2026-12-18-read-only-role): reads the map, buildings and
+ * the network pages like an admin, and changes nothing. The API refuses its writes
+ * too; these only shape the UI.
+ */
+export const isReadOnly = (role) => role === 'READ_ONLY'
+/** May this user change things? False for READ_ONLY (and for no user). Pages hide action buttons with it. */
+export const canAct = (user) => Boolean(user?.role) && !isReadOnly(user.role)
+/** Reads as an admin does — ADMIN and READ_ONLY. */
+export const seesAsAdmin = (user) => user?.role === 'ADMIN' || isReadOnly(user?.role)
+/** Everything a READ_ONLY user may open (and their sub-paths). */
+export const READ_ONLY_PAGES = [
+  '/map',
+  '/buildings',
+  '/admin/fiber',
+  '/admin/pops',
+  '/admin/closures',
+  '/admin/splitters',
+  '/admin/network-alerts',
+  '/admin/fibre-cuts',
+  '/admin/power-jobs',
+  '/admin/pop-maintenance',
+  '/profile',
+]
+const READ_ONLY_ADMIN_PAGES = READ_ONLY_PAGES.filter((p) => p.startsWith('/admin/'))
+const underPage = (pathname, p) => pathname === p || pathname.startsWith(`${p}/`)
+// Writes under an otherwise readable page: adding a building, a building's customers.
+const READ_ONLY_BLOCKED = [/^\/buildings\/add(\/|$)/, /^\/buildings\/[^/]+\/customers(\/|$)/]
+/** The admin-section links a READ_ONLY user gets in the sidebar / phone More (Map, Buildings, Profile are the role's own tabs). */
+export const readOnlyNavFor = (user) => (isReadOnly(user?.role) ? READ_ONLY_ADMIN_PAGES : [])
 
 export const isPermissionExecutive = (role) => role === 'PERMISSION_EXECUTIVE'
 
@@ -198,7 +230,9 @@ const MANAGER_ADMIN_PATHS = ['/admin/users', '/admin/users/']
  * App releases — is the admin's alone, as on the API.
  */
 export const mayOpenAdminPath = (user, pathname) =>
-  isFiberPage(pathname)
+  isReadOnly(user?.role)
+    ? READ_ONLY_ADMIN_PAGES.some((p) => underPage(pathname, p))
+    : isFiberPage(pathname)
     ? canManageFiber(user)
     : // Partner approvals follow who may approve (admin, sales manager) — the
       // same people the API lets through.
@@ -257,7 +291,9 @@ export const homePathFor = (role) =>
         // coverage dashboard is not theirs.
         isSupervisor(role)
         ? '/map'
-        : isPartnerManager(role)
+        : isReadOnly(role)
+          ? '/map'
+          : isPartnerManager(role)
           ? '/partner-dashboard'
           : isAccounts(role)
             ? '/payouts'
@@ -320,6 +356,11 @@ export const isForbiddenPath = (role, pathname, user) => {
     if (role === 'ADMIN' || role === 'SURVEYOR') return pathname.startsWith('/societies/add')
     return true
   }
+  // Allow-list: a view-only login reaches the listed pages, minus their write sub-pages.
+  if (isReadOnly(role))
+    return (
+      !READ_ONLY_PAGES.some((p) => underPage(pathname, p)) || READ_ONLY_BLOCKED.some((re) => re.test(pathname))
+    )
   // Checked before the per-role rules below, so a new role cannot reach the
   // partner network just by not appearing in any of them.
   if (PARTNER_NETWORK.some((p) => pathname.startsWith(p)) && !canManagePartners(role)) return true

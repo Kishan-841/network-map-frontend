@@ -10,6 +10,8 @@ import { DataTable } from '@/components/ui/DataTable'
 import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, StatusPill, SummaryTile } from '@/components/field/FieldParts'
 import { IconHourglass, IconCamera, IconOkCircle, IconXCircle, IconScissors, IconLayers } from '@/components/ui/icons'
 import { CUT_STATUS, cutActions, matchCut } from '@/lib/fiber-cuts'
+import { canAct } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * Fibre cut reports for the admin (spec docs/superpowers/specs/2026-11-27-technicians-04-fibre-cuts-design.md):
@@ -34,6 +36,7 @@ function Pill({ status }) {
 }
 
 function CutDrawer({ id, onClose, onChanged }) {
+  const mayAct = canAct(useAuthStore((s) => s.user))
   const [c, setC] = useState(null)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
@@ -63,7 +66,8 @@ function CutDrawer({ id, onClose, onChanged }) {
     }
   }
 
-  const can = c ? cutActions(c.status) : { approve: false, reject: false }
+  // A view-only login (READ_ONLY) reads the report and decides nothing.
+  const can = c && mayAct ? cutActions(c.status) : { approve: false, reject: false }
   const footer =
     c && (can.approve || can.reject) ? (
       <div className="space-y-3">

@@ -41,6 +41,8 @@ const ROLES = [
   'PERMISSION_EXECUTIVE',
   'AREA_HEAD',
   'TECHNICIAN',
+  // View-only login (spec 2026-12-18-read-only-role): no zones, no reports-to.
+  'READ_ONLY',
 ]
 const roleLabel = (role) => ROLE_LABELS[role] ?? role
 // Roles that work by zone: surveyors, team leaders (given zones by their

@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { useClosures, invalidateClosures } from '@/hooks/useClosures'
 import { invalidateFibers } from '@/hooks/useFibers'
 import { RATIO_LABELS, POINT_COLORS, closureKindLabel } from '@/lib/fiber/constants'
-import { canManageFiber } from '@/lib/roles'
+import { canManageFiber, isReadOnly, seesAsAdmin } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 import ClosureForm, { closureToForm as toForm } from '@/components/fiber/ClosureForm'
 import DetailDrawer from '@/components/fiber/details/DetailDrawer'
@@ -73,7 +73,8 @@ export default function AdminClosuresPage() {
   const user = useAuthStore((s) => s.user)
   const canManage = canManageFiber(user)
   // Only the maker and an ADMIN see a row, so say whose list this is.
-  const isAdmin = user?.role === 'ADMIN'
+  // A view-only login (READ_ONLY) reads the admin's list too.
+  const isAdmin = seesAsAdmin(user)
   const { closures, loading } = useClosures()
   const [listError, setListError] = useState(null)
   const table = useClientTable(closures, { getSearchText: closureSearchText })
@@ -152,7 +153,8 @@ export default function AdminClosuresPage() {
         eyebrow="Administration"
         title="Closures"
         sub={isAdmin ? 'Every splice box and splitter' : "Boxes on your zones' cables, and any you added"}
-        backHref="/dashboard"
+        // A view-only login has no Dashboard to go back to.
+        backHref={isReadOnly(user?.role) ? undefined : '/dashboard'}
         backLabel="Dashboard"
         action={
           canManage &&
