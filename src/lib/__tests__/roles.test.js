@@ -21,6 +21,11 @@ import {
   ROLE_LABELS,
   isZoneManager,
   seesCompanyWideCharts,
+  isReadOnly,
+  canAct,
+  seesAsAdmin,
+  READ_ONLY_PAGES,
+  readOnlyNavFor,
 } from '../roles'
 
 const user = (role, canManageFiber = false) => ({ role, canManageFiber })
@@ -386,5 +391,54 @@ describe('/tracking', () => {
     for (const role of ['TECHNICIAN', 'SURVEYOR', 'MANAGER', 'SUPERVISOR', 'SALES_MANAGER', 'TEAM_LEADER', 'ACCOUNTS', 'PARTNER_MANAGER', 'PERMISSION_EXECUTIVE']) {
       expect(isForbiddenPath(role, '/tracking', { role }), role).toBe(true)
     }
+  })
+})
+
+describe('READ_ONLY role', () => {
+  const adminPages = READ_ONLY_PAGES.filter((p) => p.startsWith('/admin'))
+  it('has a label and a map home', () => {
+    expect(ROLE_LABELS.READ_ONLY).toBe('Read only')
+    expect(homePathFor('READ_ONLY')).toBe('/map')
+  })
+  it('isReadOnly / canAct / seesAsAdmin', () => {
+    expect(isReadOnly('READ_ONLY')).toBe(true)
+    expect(isReadOnly('ADMIN')).toBe(false)
+    expect(canAct({ role: 'READ_ONLY' })).toBe(false)
+    expect(canAct({ role: 'ADMIN' })).toBe(true)
+    expect(canAct({ role: 'SURVEYOR' })).toBe(true)
+    expect(canAct(undefined)).toBe(false)
+    expect(seesAsAdmin({ role: 'READ_ONLY' })).toBe(true)
+    expect(seesAsAdmin({ role: 'ADMIN' })).toBe(true)
+    expect(seesAsAdmin({ role: 'MANAGER' })).toBe(false)
+    expect(seesAsAdmin(undefined)).toBe(false)
+  })
+  it('allows exactly the listed pages and their sub-paths', () => {
+    for (const p of READ_ONLY_PAGES) {
+      expect(isForbiddenPath('READ_ONLY', p)).toBe(false)
+      expect(isForbiddenPath('READ_ONLY', `${p}/x1`)).toBe(false)
+    }
+    expect(isForbiddenPath('READ_ONLY', '/buildings/abc')).toBe(false)
+    for (const p of ['/dashboard', '/customers', '/admin/users', '/admin/attendance', '/admin/system-logs',
+      '/admin/zones', '/tracking', '/today', '/sales', '/partners', '/payouts', '/societies', '/mapx', '/buildingsx']) {
+      expect(isForbiddenPath('READ_ONLY', p)).toBe(true)
+    }
+  })
+  it('blocks add building and building customers', () => {
+    expect(isForbiddenPath('READ_ONLY', '/buildings/add')).toBe(true)
+    expect(isForbiddenPath('READ_ONLY', '/buildings/abc/customers')).toBe(true)
+    expect(isForbiddenPath('READ_ONLY', '/buildings/abc/customers/import')).toBe(true)
+  })
+  it('mayOpenAdminPath: the eight admin pages only', () => {
+    const u = { role: 'READ_ONLY' }
+    expect(adminPages).toHaveLength(8)
+    for (const p of adminPages) expect(mayOpenAdminPath(u, p)).toBe(true)
+    for (const p of ['/admin/users', '/admin/zones', '/admin/attendance', '/admin/system-logs']) {
+      expect(mayOpenAdminPath(u, p)).toBe(false)
+    }
+  })
+  it('readOnlyNavFor lists the admin pages for READ_ONLY only', () => {
+    expect(readOnlyNavFor({ role: 'READ_ONLY' })).toEqual(adminPages)
+    expect(readOnlyNavFor({ role: 'ADMIN' })).toEqual([])
+    expect(readOnlyNavFor(undefined)).toEqual([])
   })
 })

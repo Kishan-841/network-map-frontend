@@ -71,3 +71,11 @@ describe('pickExtraNav', () => {
     expect(pickExtraNav(LINKS, user('SALES_EXECUTIVE'))).toEqual([])
   })
 })
+
+describe('pickExtraNav for READ_ONLY', () => {
+  it('gives the admin network pages and nothing else', () => {
+    const hrefs = pickExtraNav(LINKS, user('READ_ONLY')).map((i) => i.href)
+    expect(hrefs).toEqual(['/admin/fiber', '/admin/pops', '/admin/closures'])
+    expect(hrefs).not.toContain('/admin/users')
+  })
+})

@@ -32,7 +32,7 @@ vi.mock('@/components/ui/icons', () =>
 )
 
 const { MANAGE_LINKS } = await import('../manage-links')
-const { mayOpenAdminPath } = await import('../roles')
+const { mayOpenAdminPath, readOnlyNavFor, READ_ONLY_PAGES } = await import('../roles')
 
 const user = (role, canManageFiber = false) => ({ role, canManageFiber })
 
@@ -49,5 +49,20 @@ describe('MANAGE_LINKS for a manager', () => {
     for (const l of MANAGE_LINKS.filter((link) => !link.adminOnly)) {
       expect(mayOpenAdminPath(ticked, l.href)).toBe(true)
     }
+  })
+})
+
+describe('MANAGE_LINKS for READ_ONLY', () => {
+  it('has an existing link for every admin page it may open', () => {
+    const all = MANAGE_LINKS.map((l) => l.href)
+    for (const href of readOnlyNavFor({ role: 'READ_ONLY' })) expect(all).toContain(href)
+  })
+  it('nav picks exclude users, attendance, tracking, customers, system logs', () => {
+    const picked = MANAGE_LINKS.filter((l) => readOnlyNavFor({ role: 'READ_ONLY' }).includes(l.href)).map((l) => l.href)
+    expect(picked).toContain('/admin/network-alerts')
+    for (const h of ['/admin/users', '/admin/attendance', '/tracking', '/customers', '/admin/system-logs']) {
+      expect(picked).not.toContain(h)
+    }
+    expect(picked.every((h) => READ_ONLY_PAGES.includes(h))).toBe(true)
   })
 })

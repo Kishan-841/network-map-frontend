@@ -23,7 +23,7 @@ import {
   IconMore,
 } from '@/components/ui/icons'
 import { useAuthStore } from '@/stores/auth-store'
-import { isAgent, isLead, isSupervisor, isPartnerManager, isAccounts, isSales, isSalesExecutive, isPermissionExecutive, isFieldTech } from '@/lib/roles'
+import { isAgent, isLead, isSupervisor, isPartnerManager, isAccounts, isSales, isSalesExecutive, isPermissionExecutive, isFieldTech, isReadOnly } from '@/lib/roles'
 import { MANAGE_LINKS } from '@/lib/manage-links'
 import { pickExtraNav } from '@/lib/nav-extras'
 import { MoreSheet, splitNav } from '@/components/layout/MoreSheet'
@@ -160,7 +160,7 @@ export function BottomNav() {
     ? AGENT_NAV
     : isLead(role)
       ? LEAD_NAV
-      : isSupervisor(role)
+      : isSupervisor(role) || isReadOnly(role)
         ? SUPERVISOR_NAV
         : isAccounts(role)
           ? ACCOUNTS_NAV

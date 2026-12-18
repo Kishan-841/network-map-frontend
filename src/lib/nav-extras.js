@@ -1,4 +1,4 @@
-import { canManageFiber, FIBER_PAGE_HREFS, partnerNavFor } from './roles'
+import { canManageFiber, FIBER_PAGE_HREFS, partnerNavFor, readOnlyNavFor } from './roles'
 
 /**
  * What goes behind the bottom bar's "More" tab, beyond the role's own tabs.
@@ -19,7 +19,7 @@ export function pickExtraNav(links, user, taken = []) {
   if (user?.role === 'ADMIN') return (links ?? []).filter((link) => !taken.includes(link.href))
   // Pages this user was given on top of their role: the fiber pages for a
   // ticked user, the partner-network pages for a sales manager.
-  const hrefs = [...(canManageFiber(user) ? FIBER_PAGE_HREFS : []), ...partnerNavFor(user?.role)]
+  const hrefs = [...(canManageFiber(user) ? FIBER_PAGE_HREFS : []), ...partnerNavFor(user?.role), ...readOnlyNavFor(user)]
   if (hrefs.length === 0) return []
   return (links ?? []).filter((link) => hrefs.includes(link.href) && !taken.includes(link.href))
 }
