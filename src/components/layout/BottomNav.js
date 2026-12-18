@@ -25,7 +25,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store'
 import { isAgent, isLead, isSupervisor, isPartnerManager, isAccounts, isSales, isSalesExecutive, isPermissionExecutive, isFieldTech, isReadOnly } from '@/lib/roles'
 import { MANAGE_LINKS } from '@/lib/manage-links'
-import { pickExtraNav } from '@/lib/nav-extras'
+import { pickExtraNav, roleNavWithCustomers } from '@/lib/nav-extras'
 import { MoreSheet, splitNav } from '@/components/layout/MoreSheet'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
 import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
@@ -188,10 +188,7 @@ export function BottomNav() {
 
   // Customers goes AFTER the role's first four tabs, so the bar a thumb knows is unchanged and
   // Customers lands in More (a role with fewer than four tabs simply gets it last).
-  const seesCustomers = !(isAccounts(role) || isSales(role) || isPartnerManager(role) || isPermissionExecutive(role) || isFieldTech(role))
-  const ROLE_NAV = seesCustomers
-    ? [...BASE_NAV.slice(0, 4), CUSTOMERS_TAB, ...BASE_NAV.slice(4)]
-    : BASE_NAV
+  const ROLE_NAV = roleNavWithCustomers(role, BASE_NAV, CUSTOMERS_TAB)
 
   // The admin pages a phone could not reach at all — every Manage link for an
   // admin, the fiber pages for whoever was ticked. They go after the role's
