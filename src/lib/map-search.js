@@ -31,3 +31,28 @@ export function searchPinFrom(prediction, coords) {
   const label = [prediction?.primaryText, prediction?.secondaryText].filter(Boolean).join(', ')
   return { latitude, longitude, label }
 }
+
+const NUM = '[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)'
+const COORD_PAIR = new RegExp(
+  `^(${NUM})\\s*°?\\s*([NS])?(?:\\s*,\\s*|\\s+)(${NUM})\\s*°?\\s*([EW])?$`,
+  'i',
+)
+
+/**
+ * A typed "lat, long" pair → `{ latitude, longitude }`, or null when the text
+ * is anything else. Accepts a comma and/or spaces between the numbers and a
+ * Google-Maps paste like `18.5204° N, 73.8567° E` (S and W flip the sign).
+ * Order is always latitude first; out-of-range values are rejected.
+ */
+export function parseLatLng(text) {
+  if (typeof text !== 'string') return null
+  const m = COORD_PAIR.exec(text.trim())
+  if (!m) return null
+  let latitude = Number(m[1])
+  let longitude = Number(m[3])
+  if (m[2]?.toUpperCase() === 'S') latitude = -Math.abs(latitude)
+  if (m[4]?.toUpperCase() === 'W') longitude = -Math.abs(longitude)
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null
+  return { latitude, longitude }
+}

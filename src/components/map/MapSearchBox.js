@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { MIN_SEARCH_CHARS, matchBuildings, searchPinFrom } from '@/lib/map-search'
+import { MIN_SEARCH_CHARS, matchBuildings, parseLatLng, searchPinFrom } from '@/lib/map-search'
 import { IconBuildings, IconClose, IconPin, IconSearch } from '@/components/ui/icons'
 import { newSessionToken, resolvePlace, usePlaceSearch } from './usePlaceSearch'
 
@@ -27,10 +27,12 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
 
   const typed = query.trim()
   const tooShort = typed.length < MIN_SEARCH_CHARS
+  // A typed "lat, long" is its own first row — and needs no Places request.
+  const coords = useMemo(() => parseLatLng(typed), [typed])
   const { results: places, status } = usePlaceSearch({
     query,
     token,
-    enabled: open,
+    enabled: open && !coords,
     getCenter,
     limit: MAX_PLACES,
   })
@@ -78,6 +80,13 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
     onPlace?.(pin)
   }
 
+  function pickCoords() {
+    if (!coords) return
+    const label = `${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}`
+    finish(label)
+    onPlace?.({ ...coords, label })
+  }
+
   function pickBuilding(building) {
     finish(building.buildingName)
     onBuilding?.(building)
@@ -88,8 +97,8 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
     onClear?.()
   }
 
-  const showList = open && !tooShort
-  const nothing = status === 'done' && places.length === 0 && ours.length === 0
+  const showList = open && (!tooShort || coords)
+  const nothing = !coords && status === 'done' && places.length === 0 && ours.length === 0
 
   return (
     <div ref={boxRef} className="relative flex-1 lg:max-w-md">
@@ -107,9 +116,13 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
         onFocus={start}
         onKeyDown={(e) => {
           if (e.key === 'Escape') setOpen(false)
+          if (e.key === 'Enter' && coords) {
+            e.preventDefault()
+            pickCoords()
+          }
         }}
         placeholder="Search a place or building…"
-        aria-label="Search a place or building"
+        aria-label="Search a place, building or latitude and longitude"
         className="min-h-12 w-full rounded-xl border border-line bg-card pl-11 pr-12 text-base shadow-md outline-none focus:ring-2 focus:ring-fiber/30"
       />
       {(query || pinned) && (
@@ -127,6 +140,19 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
         <div className="mt-1 max-h-[60vh] overflow-y-auto rounded-xl border border-line bg-card shadow-lift">
           {(status === 'error' || pickError) && (
             <p className="px-4 py-3 text-sm font-normal text-bad">Place search is unavailable right now.</p>
+          )}
+
+          {coords && (
+            <button
+              type="button"
+              onClick={pickCoords}
+              className="flex min-h-12 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-paper"
+            >
+              <IconPin className="h-4 w-4 shrink-0 text-bad" aria-hidden="true" />
+              <span className="block min-w-0 truncate text-sm font-medium">
+                Go to {coords.latitude.toFixed(6)}, {coords.longitude.toFixed(6)}
+              </span>
+            </button>
           )}
 
           {(places.length > 0 || status === 'loading') && (
@@ -153,7 +179,7 @@ export default function MapSearchBox({ buildings, getCenter, pinned = false, onP
           )}
 
           {ours.length > 0 && (
-            <section className={places.length > 0 ? 'border-t border-line' : ''}>
+            <section className={places.length > 0 || coords ? 'border-t border-line' : ''}>
               <p className="px-4 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-faint">
                 Our buildings
               </p>
