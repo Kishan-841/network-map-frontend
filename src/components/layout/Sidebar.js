@@ -11,6 +11,7 @@ import { NAV_GROUPS } from '@/lib/manage-links'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
 import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
 import { NavBadge } from '@/components/layout/NavBadge'
+import { ViewOnlyBadge } from '@/components/layout/ViewOnlyBadge'
 import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSocietyCount'
 import {
   isAgent,
@@ -394,6 +395,8 @@ export function Sidebar() {
               <p className="truncate text-xs font-normal text-neutral-content/50">
                 Field survey console
               </p>
+              {/* Why a READ_ONLY login sees no buttons. */}
+              {isReadOnly(role) && <ViewOnlyBadge onDark className="mt-1.5" />}
             </div>
           </div>
           <button

@@ -30,6 +30,7 @@ import { MoreSheet, splitNav } from '@/components/layout/MoreSheet'
 import { useOverdueCount, OVERDUE_HREF } from '@/hooks/useOverdueCount'
 import { useFieldTodayBadge, TODAY_HREF } from '@/hooks/useFieldTodayBadge'
 import { NavBadge } from '@/components/layout/NavBadge'
+import { ViewOnlyBadge } from '@/components/layout/ViewOnlyBadge'
 import { usePendingSocietyCount, SOCIETIES_HREF } from '@/hooks/usePendingSocietyCount'
 
 // Area heads: their team's day on the web; technicians work in the app (30 Nov 2026).
@@ -273,6 +274,7 @@ export function BottomNav() {
           pathname={pathname}
           isActive={isActive}
           badges={badges}
+          note={isReadOnly(role) ? <ViewOnlyBadge /> : null}
           onClose={() => setMoreOpen(false)}
         />
       )}

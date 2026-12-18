@@ -11,6 +11,8 @@ import { EmptyBox, Facts, Panel, SideDrawer, StatusPill, SummaryTile } from '@/c
 import { IconLayers, IconRadioTower, IconServer, IconUnplug, IconZap } from '@/components/ui/icons'
 import AlertMap from '@/components/network-alerts/AlertMap'
 import { causeLabel, causeTone, customersLine, durationText, updatedText } from '@/lib/network-alerts'
+import { canAct } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * Network alerts for the admin (spec docs/superpowers/specs/2026-12-04-olt-network-alerts-design.md): the OLT
@@ -28,6 +30,8 @@ const where = (r) => [r.pon, r.oltName].filter(Boolean).join(' · ')
 
 function AlertDrawer({ id, onClose }) {
   const router = useRouter()
+  // A view-only login (READ_ONLY) cannot open customer pages: it keeps the names as plain text.
+  const linkCustomers = canAct(useAuthStore((s) => s.user))
   const [a, setA] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => {
@@ -89,9 +93,13 @@ function AlertDrawer({ id, onClose }) {
                 {a.customers.map((c) => (
                   <li key={c.id} className="flex items-center justify-between gap-3 py-2">
                     <div className="min-w-0">
-                      <Link href={`/customers/${c.id}`} className="font-medium text-ink hover:underline">
-                        {c.name}
-                      </Link>
+                      {linkCustomers ? (
+                        <Link href={`/customers/${c.id}`} className="font-medium text-ink hover:underline">
+                          {c.name}
+                        </Link>
+                      ) : (
+                        <p className="font-medium text-ink">{c.name}</p>
+                      )}
                       <p className="truncate text-xs text-muted">{[c.username, c.building ? [c.building.name, c.wing].filter(Boolean).join(' · ') : c.zone].filter(Boolean).join(' · ')}</p>
                     </div>
                     <span className="tabular-nums text-muted">{c.mobile}</span>

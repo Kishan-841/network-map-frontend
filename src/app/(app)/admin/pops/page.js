@@ -15,7 +15,7 @@ const popSearchText = (pop) => [pop.name, ...(pop.zones ?? []).map((z) => z.name
 import { IconPlus, IconEdit, IconTrash } from '@/components/ui/icons'
 import { usePops, invalidatePops } from '@/hooks/usePops'
 import { invalidateFibers } from '@/hooks/useFibers'
-import { canManageFiber } from '@/lib/roles'
+import { canManageFiber, isReadOnly, seesAsAdmin } from '@/lib/roles'
 import { POINT_COLORS } from '@/lib/fiber/constants'
 import { useAuthStore } from '@/stores/auth-store'
 import PopForm from '@/components/fiber/PopForm'
@@ -103,7 +103,8 @@ function AdminPopsPage() {
   const user = useAuthStore((s) => s.user)
   const canManage = canManageFiber(user)
   // Only the maker and an ADMIN see a row, so say whose list this is.
-  const isAdmin = user?.role === 'ADMIN'
+  // A view-only login (READ_ONLY) reads the admin's list too.
+  const isAdmin = seesAsAdmin(user)
   const { pops, loading } = usePops()
   const [listError, setListError] = useState(null)
   const table = useClientTable(pops, { getSearchText: popSearchText })
@@ -212,7 +213,8 @@ function AdminPopsPage() {
         eyebrow="Administration"
         title="POPs"
         sub={isAdmin ? 'Every site and its OLTs' : 'Sites in the zones you are assigned, and any you added'}
-        backHref="/dashboard"
+        // A view-only login has no Dashboard to go back to.
+        backHref={isReadOnly(user?.role) ? undefined : '/dashboard'}
         backLabel="Dashboard"
         action={
           canManage && (

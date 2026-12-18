@@ -10,6 +10,8 @@ import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, SkeletonRows, StatusPill
 import { IconBuildings, IconChevronLeft, IconChevronRight, IconHourglass, IconLayers, IconOkCircle, IconUsers, IconZap, IconTeamPlan } from '@/components/ui/icons'
 import { POWER_STATUS, gainText, groupMaterials, matchJob, materialsText } from '@/lib/power-jobs'
 import { istMonth, shiftMonth } from '@/lib/attendance'
+import { canAct } from '@/lib/roles'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * Power jobs for the admin (spec docs/superpowers/specs/2026-11-28-technicians-06-power-jobs-design.md):
@@ -62,6 +64,8 @@ function MonthSwitch({ month, setMonth }) {
 }
 
 function JobDrawer({ id, catalogue, onClose, onChanged }) {
+  // A view-only login (READ_ONLY) reads the job and deletes nothing.
+  const mayAct = canAct(useAuthStore((s) => s.user))
   const [j, setJ] = useState(null)
   const [error, setError] = useState(null)
   const [confirming, setConfirming] = useState(false)
@@ -84,7 +88,7 @@ function JobDrawer({ id, catalogue, onClose, onChanged }) {
       setBusy(false)
     }
   }
-  const footer = j ? (
+  const footer = j && mayAct ? (
     <div className="space-y-3">
       {error ? <p className="text-sm text-bad">{error}</p> : null}
       {confirming ? (
@@ -464,6 +468,8 @@ function ReportView({ month, catalogue }) {
 }
 
 export default function PowerJobsPage() {
+  // The monthly report is not open to a view-only login (READ_ONLY): the API refuses it, so it gets Jobs only.
+  const tabs = canAct(useAuthStore((s) => s.user)) ? TABS : TABS.filter((t) => t.key !== 'report')
   const [tab, setTab] = useState('jobs')
   const [month, setMonth] = useState(istMonth())
   const [catalogue, setCatalogue] = useState(null)
@@ -477,20 +483,22 @@ export default function PowerJobsPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader title="Power jobs" sub="A building's setup before and after a technician's work: photo, materials and customers. A record — no approval needed." action={<MonthSwitch month={month} setMonth={setMonth} />} />
-      <nav aria-label="Power jobs views" className="mb-5 flex gap-1 border-b border-line">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            aria-current={tab === t.key ? 'page' : undefined}
-            className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === t.key ? 'border-fiber text-ink' : 'border-transparent text-muted hover:text-ink'}`}
-          >
-            <t.icon className="h-4 w-4" strokeWidth={1.8} />
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      {tabs.length > 1 ? (
+        <nav aria-label="Power jobs views" className="mb-5 flex gap-1 border-b border-line">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              aria-current={tab === t.key ? 'page' : undefined}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${tab === t.key ? 'border-fiber text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+            >
+              <t.icon className="h-4 w-4" strokeWidth={1.8} />
+              {t.label}
+            </button>
+          ))}
+        </nav>
+      ) : null}
       {tab === 'jobs' ? <JobsView month={month} catalogue={catalogue} /> : <ReportView month={month} catalogue={catalogue} />}
     </div>
   )

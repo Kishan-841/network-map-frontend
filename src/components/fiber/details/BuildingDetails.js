@@ -19,6 +19,7 @@ import { CustomersLink } from '@/components/customers/CustomersLink'
 import { useDetail } from './useDetail'
 import { useAuthStore } from '@/stores/auth-store'
 import { isSociety } from '@/lib/society'
+import { canAct } from '@/lib/roles'
 import { SocietyBadge } from '@/components/societies/SocietyBadge'
 import { SocietyMaterials } from '@/components/societies/SocietyMaterials'
 
@@ -28,7 +29,8 @@ const titleCase = (value) =>
 /** One building in full, opened from the map: its details and its OLT mapping. */
 export default function BuildingDetails({ id, onOpen, onCentre }) {
   const { data: b, loading, error, retry } = useDetail(`/buildings/${id}`, 'Could not load this building')
-  const role = useAuthStore((s) => s.user?.role)
+  const user = useAuthStore((s) => s.user)
+  const role = user?.role
   const isAdmin = role === 'ADMIN'
 
   if (loading) return <Skeleton />
@@ -120,7 +122,8 @@ export default function BuildingDetails({ id, onOpen, onCentre }) {
 
       <WingsSection building={b} canEdit={false} />
 
-      <CustomersLink buildingId={b.id} />
+      {/* No customers for a view-only login (READ_ONLY). */}
+      {canAct(user) && <CustomersLink buildingId={b.id} />}
 
       <Section title="Status">
         <FieldList

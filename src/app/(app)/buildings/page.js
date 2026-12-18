@@ -43,6 +43,8 @@ import {
   isSupervisor,
   designationLabel,
   canManageBuildings,
+  canAct,
+  seesAsAdmin,
 } from '@/lib/roles'
 import { useUsers } from '@/hooks/useUsers'
 import { zoneManagerGate, isZonelessManager } from '@/lib/manager-team'
@@ -219,11 +221,16 @@ function BuildingsList() {
   const searchParams = useSearchParams()
   const operatorId = searchParams.get('operatorId') ?? ''
   const cityId = searchParams.get('cityId') ?? ''
-  const role = useAuthStore((s) => s.user?.role)
+  const user = useAuthStore((s) => s.user)
+  const role = user?.role
   const acquisition = isAcquisition(role)
+  // A view-only login (READ_ONLY) reads the registry as an admin does and changes nothing:
+  // no add, import, export or bulk actions.
+  const mayAct = canAct(user)
   const agentFilter = searchParams.get('createdById') ?? ''
-  // Only admins/managers can list operators/cities (both APIs are role-gated).
-  const canFilterOperator = canManageBuildings(role)
+  // Only admins/managers can list operators/cities (both APIs are role-gated);
+  // a view-only login reads them as the admin does.
+  const canFilterOperator = canManageBuildings(role) || seesAsAdmin(user)
   const { operators } = useOperators()
   const { cities } = useCities()
   // Leads filter their team's registry by agent and city.
@@ -530,7 +537,7 @@ function BuildingsList() {
               ? 'Buildings in your zones will appear here once an admin gives you zones.'
               : 'Capture your first building from its entrance to start the registry.'}
       </p>
-      {!debouncedSearch && !zoneless && (
+      {!debouncedSearch && !zoneless && mayAct && (
         <Link
           href="/buildings/add"
           className="mt-5 inline-flex h-12 items-center gap-2 rounded-btn bg-fiber px-5 text-sm font-medium text-white transition-colors duration-200 hover:bg-fiber-deep"
@@ -597,7 +604,7 @@ function BuildingsList() {
                 Import customers
               </button>
             )}
-            {!isLead(role) && !zoneless && (
+            {!isLead(role) && !zoneless && mayAct && (
               <Link
                 href="/buildings/add"
                 className="inline-flex h-12 items-center gap-2 rounded-btn bg-fiber px-5 text-sm font-medium text-white transition-colors duration-200 hover:bg-fiber-deep"
@@ -805,7 +812,7 @@ function BuildingsList() {
         />
       )}
 
-      {!isLead(role) && !zoneless && <Fab href="/buildings/add" label="Add building" />}
+      {!isLead(role) && !zoneless && mayAct && <Fab href="/buildings/add" label="Add building" />}
     </main>
   )
 }

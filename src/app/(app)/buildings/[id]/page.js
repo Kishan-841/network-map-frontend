@@ -16,7 +16,7 @@ import { LocateWingsModal } from '@/components/buildings/LocateWingsModal'
 import { Button } from '@/components/ui/Button'
 import { IconEdit, IconTrash } from '@/components/ui/icons'
 import { useAuthStore } from '@/stores/auth-store'
-import { canEditBuilding, canLocateWings, canManageBuildings } from '@/lib/roles'
+import { canAct, canEditBuilding, canLocateWings, canManageBuildings } from '@/lib/roles'
 import { isSociety } from '@/lib/society'
 import { SocietyBadge } from '@/components/societies/SocietyBadge'
 import Link from 'next/link'
@@ -111,8 +111,10 @@ export default function BuildingDetailPage({ params }) {
     if (wantsLocate) router.replace(`/buildings/${id}`)
   }
   const [deleteError, setDeleteError] = useState(null)
+  // Customers are not part of a view-only login's (READ_ONLY) view: no section, no link, no fetch.
+  const showCustomers = canAct(user)
   // One customer fetch for both the phone row and the laptop stat tile.
-  const customers = useCustomerSummary(building?.id)
+  const customers = useCustomerSummary(showCustomers ? building?.id : null)
 
   async function handleDelete() {
     setDeleting(true)
@@ -322,7 +324,7 @@ export default function BuildingDetailPage({ params }) {
 
         <div className="hidden xl:flex xl:flex-col xl:gap-5">
           <div className="grid auto-cols-fr grid-flow-col gap-4">
-            <CustomersStat buildingId={building.id} data={customers} />
+            {showCustomers && <CustomersStat buildingId={building.id} data={customers} />}
             <Stat
               label="Wings"
               value={wing.total ? `${wing.placed} of ${wing.total}` : wing.placed || null}
@@ -357,7 +359,7 @@ export default function BuildingDetailPage({ params }) {
 
         <PhotoManager building={building} onChanged={fetchBuilding} cardAtXl />
 
-        <CustomersLink buildingId={building.id} className="mt-5 xl:hidden" data={customers} />
+        {showCustomers && <CustomersLink buildingId={building.id} className="mt-5 xl:hidden" data={customers} />}
 
       {locating && canLocate && (
         <LocateWingsModal

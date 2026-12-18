@@ -14,7 +14,7 @@ const fiberSearchText = (fiber) => [fiber.name, fiber.zone?.name]
 import { Button } from '@/components/ui/Button'
 import { IconPlus } from '@/components/ui/icons'
 import { useFibers, invalidateFibers } from '@/hooks/useFibers'
-import { canEditFiberRecord, canManageFiber } from '@/lib/roles'
+import { canEditFiberRecord, canManageFiber, isReadOnly, seesAsAdmin } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 import FiberTable from '@/components/fiber/FiberTable'
 import DetailDrawer from '@/components/fiber/details/DetailDrawer'
@@ -32,7 +32,8 @@ function AdminFiberContent() {
   const user = useAuthStore((s) => s.user)
   const canManage = canManageFiber(user)
   // Only the maker and an ADMIN see a row, so say whose list this is.
-  const isAdmin = user?.role === 'ADMIN'
+  // A view-only login (READ_ONLY) reads the admin's list too.
+  const isAdmin = seesAsAdmin(user)
   const { fibers, loading } = useFibers()
   // Both lists arrive role-scoped from the API: a surveyor's zones are theirs.
   const router = useRouter()
@@ -85,7 +86,8 @@ function AdminFiberContent() {
         eyebrow="Administration"
         title="Fibers"
         sub={isAdmin ? 'Every cable on the map' : 'Cables in the zones you are assigned, and any you drew'}
-        backHref="/dashboard"
+        // A view-only login has no Dashboard to go back to.
+        backHref={isReadOnly(user?.role) ? undefined : '/dashboard'}
         backLabel="Dashboard"
         action={
           canManage && (

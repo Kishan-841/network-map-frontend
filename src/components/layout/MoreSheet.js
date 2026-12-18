@@ -15,7 +15,7 @@ import { NavBadge } from '@/components/layout/NavBadge'
  * rather than growing past the top of the screen. `badges` maps an href to a
  * count shown beside that row (the Overdue tab's).
  */
-export function MoreSheet({ items, pathname, onClose, isActive, badges = {} }) {
+export function MoreSheet({ items, pathname, onClose, isActive, badges = {}, note = null }) {
   return (
     <div
       className="fixed inset-0 z-50 flex flex-col justify-end bg-black/40 lg:hidden"
@@ -26,7 +26,11 @@ export function MoreSheet({ items, pathname, onClose, isActive, badges = {} }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 pb-2 pt-4">
-          <p className="text-sm font-bold">More</p>
+          <p className="flex items-center gap-2 text-sm font-bold">
+            More
+            {/* `note`: e.g. the "View only" badge of a READ_ONLY login. */}
+            {note}
+          </p>
           <button
             type="button"
             onClick={onClose}

@@ -26,6 +26,9 @@ import {
   seesAsAdmin,
   READ_ONLY_PAGES,
   readOnlyNavFor,
+  canManageBuildings,
+  canEditBuildingsAtAll,
+  canAssignCustomerBuilding,
 } from '../roles'
 
 const user = (role, canManageFiber = false) => ({ role, canManageFiber })
@@ -440,5 +443,25 @@ describe('READ_ONLY role', () => {
     expect(readOnlyNavFor({ role: 'READ_ONLY' })).toEqual(adminPages)
     expect(readOnlyNavFor({ role: 'ADMIN' })).toEqual([])
     expect(readOnlyNavFor(undefined)).toEqual([])
+  })
+})
+
+// The web pages hide actions through these helpers as well as canAct (Task 5):
+// none may answer true for a view-only login, even with every tick set by hand.
+describe('READ_ONLY never passes an action helper', () => {
+  const ro = { id: 'u1', role: 'READ_ONLY', canManageFiber: true, canEditBuildings: true }
+  const own = { id: 'b1', createdById: 'u1' }
+  it('building, fibre and OLT helpers are all false', () => {
+    expect(canManageBuildings('READ_ONLY')).toBe(false)
+    expect(canEditBuildingsAtAll(ro)).toBe(false)
+    expect(canEditBuilding(ro, own)).toBe(false)
+    expect(canLocateWings(ro, own)).toBe(false)
+    expect(canManageFiber(ro)).toBe(false)
+    expect(canEditFiberRecord(ro, own)).toBe(false)
+    expect(canAssignOlt('READ_ONLY')).toBe(false)
+    expect(canAssignCustomerBuilding('READ_ONLY')).toBe(false)
+    expect(canApprovePartners('READ_ONLY')).toBe(false)
+    expect(mayHoldAccess('READ_ONLY', 'canManageFiber')).toBe(false)
+    expect(mayHoldAccess('READ_ONLY', 'canEditBuildings')).toBe(false)
   })
 })
