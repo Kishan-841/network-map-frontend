@@ -9,7 +9,7 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { DataTable } from '@/components/ui/DataTable'
 import { EmptyBox, Facts, Panel, PhotoTile, SideDrawer, StatusPill, SummaryTile } from '@/components/field/FieldParts'
 import { IconHourglass, IconCamera, IconOkCircle, IconXCircle, IconScissors, IconLayers } from '@/components/ui/icons'
-import { CUT_STATUS, cutActions, matchCut } from '@/lib/fiber-cuts'
+import { CUT_STATUS, cutActions, cutPhotos, fixedByInfo, matchCut } from '@/lib/fiber-cuts'
 import { canAct } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -33,6 +33,44 @@ const FILTERS = [
 function Pill({ status }) {
   const s = CUT_STATUS[status]
   return s ? <StatusPill tone={s.tone}>{s.text}</StatusPill> : null
+}
+
+/** One phase's photos (up to 5 since 21 Dec 2026) as thumbnails — each opens full size — or one empty tile. */
+function PhasePhotos({ word, urls, caption, empty }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
+        <span className="font-medium text-ink">
+          {word}
+          {urls.length > 1 ? <span className="ml-1 tabular-nums text-muted">({urls.length})</span> : null}
+        </span>
+        {caption ? <span className="truncate text-muted">{caption}</span> : null}
+      </div>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+        {urls.length ? (
+          urls.map((url, i) => <PhotoTile key={url} url={url} aspect="aspect-square" alt={`${word} photo ${i + 1}`} />)
+        ) : (
+          <PhotoTile url={null} aspect="aspect-square" empty={empty} />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function FixedBy({ info }) {
+  return (
+    <>
+      {info.text}
+      {info.phone ? (
+        <>
+          {', '}
+          <a href={info.tel} className="text-fiber hover:underline">
+            {info.phone}
+          </a>
+        </>
+      ) : null}
+    </>
+  )
 }
 
 function CutDrawer({ id, onClose, onChanged }) {
@@ -67,6 +105,8 @@ function CutDrawer({ id, onClose, onChanged }) {
   }
 
   // A view-only login (READ_ONLY) reads the report and decides nothing.
+  const photos = c ? cutPhotos(c) : null
+  const fixed = c ? fixedByInfo(c) : null
   const can = c && mayAct ? cutActions(c.status) : { approve: false, reject: false }
   const footer =
     c && (can.approve || can.reject) ? (
@@ -116,9 +156,9 @@ function CutDrawer({ id, onClose, onChanged }) {
           {c.status === 'REJECTED' && c.rejectReason ? (
             <div className="rounded-btn bg-bad-tint px-4 py-3 text-sm text-bad">Rejected: {c.rejectReason}</div>
           ) : null}
-          <div className="grid grid-cols-2 gap-3">
-            <PhotoTile url={c.beforePhotoUrl} label="Before" caption={when(c.reportedAt)} />
-            <PhotoTile url={c.afterPhotoUrl} label="After" caption={when(c.closedAt)} empty={c.status === 'APPROVED' ? 'Technician adds it next' : 'After approval'} />
+          <div className="space-y-4">
+            <PhasePhotos word="Before" urls={photos.before} caption={when(c.reportedAt)} empty="Not taken yet" />
+            <PhasePhotos word="After" urls={photos.after} caption={when(c.closedAt)} empty={c.status === 'APPROVED' ? 'Technician adds it next' : 'After approval'} />
           </div>
           <Panel title="Details">
             <Facts
@@ -128,6 +168,7 @@ function CutDrawer({ id, onClose, onChanged }) {
                 { label: 'Reported by', value: c.createdBy.name },
                 { label: 'Decided by', value: c.decidedBy?.name },
                 { label: 'Cut fibre ID', value: c.cutFiberLabel },
+                { label: 'Fixed by', value: fixed ? <FixedBy info={fixed} /> : null, wide: true },
                 { label: 'New fibre', value: c.repairFiberLabel ? `${c.repairFiberLabel} · ${c.repairCoreCount} cores` : null },
                 { label: 'Cut notes', value: c.details, wide: true },
                 { label: 'Repair notes', value: c.afterNote, wide: true },

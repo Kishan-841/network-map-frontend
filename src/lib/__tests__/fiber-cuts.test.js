@@ -37,3 +37,39 @@ describe('fibre IDs (owner, 3 Dec 2026)', () => {
     expect(CUT_STATUS.APPROVED.text).toBe('Waiting for the repair')
   })
 })
+
+describe('who fixed it + several photos (21 Dec 2026)', () => {
+  it('photo lists come from the arrays', async () => {
+    const { cutPhotos } = await import('../fiber-cuts')
+    const c = { beforePhotoUrls: ['b1', 'b2'], afterPhotoUrls: ['a1'], beforePhotoUrl: 'b1', afterPhotoUrl: 'a1' }
+    expect(cutPhotos(c)).toEqual({ before: ['b1', 'b2'], after: ['a1'] })
+  })
+  it('an older server without arrays falls back to the single photos, skipping nulls', async () => {
+    const { cutPhotos } = await import('../fiber-cuts')
+    expect(cutPhotos({ beforePhotoUrl: 'b1', afterPhotoUrl: null })).toEqual({ before: ['b1'], after: [] })
+    expect(cutPhotos({})).toEqual({ before: [], after: [] })
+  })
+  it('an empty array still falls back to the single photo', async () => {
+    const { cutPhotos } = await import('../fiber-cuts')
+    expect(cutPhotos({ beforePhotoUrls: [], beforePhotoUrl: 'b1', afterPhotoUrls: [] })).toEqual({ before: ['b1'], after: [] })
+  })
+  it('phone shown as 98220 12345', async () => {
+    const { phoneDisplay } = await import('../fiber-cuts')
+    expect(phoneDisplay('9822012345')).toBe('98220 12345')
+    expect(phoneDisplay('+91 98220-12345')).toBe('98220 12345')
+    expect(phoneDisplay('12345')).toBe('12345')
+    expect(phoneDisplay(null)).toBe('')
+  })
+  it('fixed by: our team, vendor with name + phone, or nothing', async () => {
+    const { fixedByInfo } = await import('../fiber-cuts')
+    expect(fixedByInfo({ fixedBy: 'OWN_TEAM' })).toEqual({ text: 'Our team' })
+    expect(fixedByInfo({ fixedBy: 'VENDOR', vendorName: 'Shree Cables', vendorPhone: '9822012345' })).toEqual({
+      text: 'Vendor — Shree Cables',
+      phone: '98220 12345',
+      tel: 'tel:+919822012345',
+    })
+    expect(fixedByInfo({ fixedBy: 'VENDOR', vendorName: 'X' })).toEqual({ text: 'Vendor — X' })
+    expect(fixedByInfo({ fixedBy: null })).toBe(null)
+    expect(fixedByInfo({})).toBe(null)
+  })
+})
