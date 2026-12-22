@@ -31,11 +31,16 @@ export function phoneDisplay(phone) {
   return ten.length === 10 ? `${ten.slice(0, 5)} ${ten.slice(5)}` : String(phone)
 }
 
-/** "Fixed by" line: { text, phone?, tel? }, or null when the app didn't say (older builds). */
+/**
+ * Who fixes it, chosen when the cut is reported (owner, 22 Dec 2026): { label, text, phone?, tel?, workers? },
+ * or null when the app didn't say (older builds). "To be fixed by" until the cut is closed.
+ */
 export function fixedByInfo(c) {
-  if (c.fixedBy === 'OWN_TEAM') return { text: 'Our team' }
+  const label = c.status === 'CLOSED' ? 'Fixed by' : 'To be fixed by'
+  if (c.fixedBy === 'OWN_TEAM') return { label, text: 'Our team' }
   if (c.fixedBy !== 'VENDOR') return null
-  const out = { text: c.vendorName ? `Vendor — ${c.vendorName}` : 'Vendor' }
+  const out = { label, text: c.vendorName ? `Vendor — ${c.vendorName}` : 'Vendor' }
+  if (c.vendorWorkers) out.workers = c.vendorWorkers
   const shown = phoneDisplay(c.vendorPhone)
   if (shown) {
     out.phone = shown

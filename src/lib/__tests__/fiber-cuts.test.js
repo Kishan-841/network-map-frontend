@@ -62,13 +62,15 @@ describe('who fixed it + several photos (21 Dec 2026)', () => {
   })
   it('fixed by: our team, vendor with name + phone, or nothing', async () => {
     const { fixedByInfo } = await import('../fiber-cuts')
-    expect(fixedByInfo({ fixedBy: 'OWN_TEAM' })).toEqual({ text: 'Our team' })
-    expect(fixedByInfo({ fixedBy: 'VENDOR', vendorName: 'Shree Cables', vendorPhone: '9822012345' })).toEqual({
+    expect(fixedByInfo({ status: 'CLOSED', fixedBy: 'OWN_TEAM' })).toEqual({ label: 'Fixed by', text: 'Our team' })
+    expect(fixedByInfo({ status: 'REPORTED', fixedBy: 'VENDOR', vendorName: 'Shree Cables', vendorPhone: '9822012345', vendorWorkers: 3 })).toEqual({
+      label: 'To be fixed by',
       text: 'Vendor — Shree Cables',
       phone: '98220 12345',
       tel: 'tel:+919822012345',
+      workers: 3,
     })
-    expect(fixedByInfo({ fixedBy: 'VENDOR', vendorName: 'X' })).toEqual({ text: 'Vendor — X' })
+    expect(fixedByInfo({ status: 'CLOSED', fixedBy: 'VENDOR', vendorName: 'X' })).toEqual({ label: 'Fixed by', text: 'Vendor — X' })
     expect(fixedByInfo({ fixedBy: null })).toBe(null)
     expect(fixedByInfo({})).toBe(null)
   })

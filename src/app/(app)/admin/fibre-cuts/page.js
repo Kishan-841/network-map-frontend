@@ -159,6 +159,9 @@ function CutDrawer({ id, onClose, onChanged }) {
           <div className="space-y-4">
             <PhasePhotos word="Before" urls={photos.before} caption={when(c.reportedAt)} empty="Not taken yet" />
             <PhasePhotos word="After" urls={photos.after} caption={when(c.closedAt)} empty={c.status === 'APPROVED' ? 'Technician adds it next' : 'After approval'} />
+            {c.fixedBy === 'VENDOR' ? (
+              <PhasePhotos word="Vendor invoice" urls={c.vendorInvoiceUrl ? [c.vendorInvoiceUrl] : []} empty={c.status === 'APPROVED' ? 'Technician adds it next' : 'After approval'} />
+            ) : null}
           </div>
           <Panel title="Details">
             <Facts
@@ -168,7 +171,8 @@ function CutDrawer({ id, onClose, onChanged }) {
                 { label: 'Reported by', value: c.createdBy.name },
                 { label: 'Decided by', value: c.decidedBy?.name },
                 { label: 'Cut fibre ID', value: c.cutFiberLabel },
-                { label: 'Fixed by', value: fixed ? <FixedBy info={fixed} /> : null, wide: true },
+                { label: fixed?.label ?? 'Fixed by', value: fixed ? <FixedBy info={fixed} /> : null, wide: true },
+                { label: 'Vendor workers', value: fixed?.workers },
                 { label: 'New fibre', value: c.repairFiberLabel ? `${c.repairFiberLabel} · ${c.repairCoreCount} cores` : null },
                 { label: 'Cut notes', value: c.details, wide: true },
                 { label: 'Repair notes', value: c.afterNote, wide: true },
