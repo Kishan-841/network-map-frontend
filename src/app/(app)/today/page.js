@@ -117,7 +117,6 @@ function Attention({ attention }) {
 
 function AttendanceToday({ attendance, isAdmin }) {
   const [group, setGroup] = useState('field')
-  const off = attendance.off
   const a = todayAttendance(attendance.rows, group)
   return (
     <section>
@@ -139,37 +138,36 @@ function AttendanceToday({ attendance, isAdmin }) {
           </div>
         ) : null}
       </div>
-      {off ? (
-        <p className="rounded-card bg-card p-4 text-sm text-muted shadow-soft">{attendance.holidayName ? `Holiday — ${attendance.holidayName}.` : 'A day off for everyone.'}</p>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Count icon={IconClock} tone="info" value={a.working} label="Working now" />
-            <Count icon={IconHourglass} tone="warn" value={a.late} label="Came in late" />
-            <Count icon={IconOkCircle} tone="ok" value={a.ended} label="Day ended" />
-            <Count icon={IconWarn} tone="bad" value={a.notStarted.length} label="Not started yet" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Count icon={IconClock} tone="info" value={a.working} label="Working now" />
+        <Count icon={IconHourglass} tone="warn" value={a.late} label="Came in late" />
+        <Count icon={IconOkCircle} tone="ok" value={a.ended} label="Day ended" />
+        <Count icon={IconWarn} tone="bad" value={a.notStarted.length} label="Not punched in" />
+      </div>
+      {a.notStarted.length ? (
+        <div className="mt-3 rounded-card bg-card p-4 shadow-soft">
+          <p className="mb-2 text-sm font-medium">Not punched in yet</p>
+          <div className="flex flex-wrap gap-1.5">
+            {a.notStarted.map((u) => (
+              <span key={u.id} className="rounded-full bg-bad-tint px-2.5 py-1 text-sm text-bad">
+                {u.name}
+              </span>
+            ))}
           </div>
-          {a.notStarted.length ? (
-            <div className="mt-3 rounded-card bg-card p-4 shadow-soft">
-              <p className="mb-2 text-sm font-medium">Not started yet</p>
-              <div className="flex flex-wrap gap-1.5">
-                {a.notStarted.map((u) => (
-                  <span key={u.id} className="rounded-full bg-bad-tint px-2.5 py-1 text-sm text-bad">
-                    {u.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : a.total ? (
-            <p className="mt-2 text-sm text-muted">Everyone has started their day.</p>
-          ) : (
-            <p className="mt-2 text-sm text-muted">Nobody in this group.</p>
-          )}
-          <Link href="/admin/attendance" className={`mt-3 inline-block text-sm font-medium text-fiber hover:underline ${isAdmin ? '' : 'hidden'}`}>
-            Open attendance →
-          </Link>
-        </>
+        </div>
+      ) : a.total ? (
+        <p className="mt-2 text-sm text-muted">Everyone expected today has punched in.</p>
+      ) : (
+        <p className="mt-2 text-sm text-muted">Nobody in this group.</p>
       )}
+      {a.off || a.unknown ? (
+        <p className="mt-2 text-sm text-muted">
+          {[a.off ? `${a.off} off or on leave` : null, a.unknown ? `${a.unknown} without HRMS attendance (employee ID to add or fix)` : null].filter(Boolean).join(' · ')}
+        </p>
+      ) : null}
+      <Link href="/admin/attendance" className={`mt-3 inline-block text-sm font-medium text-fiber hover:underline ${isAdmin ? '' : 'hidden'}`}>
+        Open attendance →
+      </Link>
     </section>
   )
 }

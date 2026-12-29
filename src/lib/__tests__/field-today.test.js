@@ -23,6 +23,10 @@ describe('todayAttendance', () => {
     expect(s).toMatchObject({ total: 2, working: 1, late: 0, ended: 0 })
     expect(s.notStarted.map((u) => u.id)).toEqual(['l1'])
   })
+  it('leave is not "not punched in", and an unknown day is counted apart', () => {
+    const f = todayAttendance([row('a', 'TECHNICIAN', { state: 'LEAVE' }), row('b', 'TECHNICIAN', { state: 'LEAVE_REQUESTED' }), row('c', 'TECHNICIAN', { state: 'NO_ID', problem: 'NO_ID' })], 'field')
+    expect(f).toMatchObject({ total: 3, off: 2, unknown: 1, notStarted: [] })
+  })
   it('the two groups', () => {
     expect(ATTENDANCE_GROUPS.map((g) => g.key)).toEqual(['field', 'sales'])
   })

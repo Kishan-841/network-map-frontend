@@ -4,13 +4,17 @@ export const ATTENDANCE_GROUPS = [
   { key: 'sales', label: 'Sales', roles: ['SALES_EXECUTIVE', 'TEAM_LEADER'] },
 ]
 
-/** Today's attendance for one group: working now, came in late, day ended, off, and who has not started. */
+const AWAY = new Set(['OFF', 'OFF_REQUESTED', 'HOLIDAY', 'LEAVE', 'LEAVE_REQUESTED'])
+
+/** Today's attendance for one group: working now, came in late, day ended, away (off or on leave),
+ * who has not punched in, and whose employee ID needs fixing (their attendance is unknown). */
 export function todayAttendance(rows, group) {
   const roles = ATTENDANCE_GROUPS.find((g) => g.key === group)?.roles ?? []
   const mine = (rows ?? []).filter((r) => roles.includes(r.user.role))
-  const out = { total: mine.length, working: 0, late: 0, ended: 0, off: 0, notStarted: [] }
+  const out = { total: mine.length, working: 0, late: 0, ended: 0, off: 0, unknown: 0, notStarted: [] }
   for (const r of mine) {
-    if (r.state === 'OFF' || r.state === 'HOLIDAY') out.off += 1
+    if (r.problem) out.unknown += 1
+    else if (!r.startedAt && AWAY.has(r.state)) out.off += 1
     else if (!r.startedAt) out.notStarted.push(r.user)
     else if (r.endedAt) out.ended += 1
     else out.working += 1

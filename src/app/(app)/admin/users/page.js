@@ -22,6 +22,8 @@ import {
 import { useCities } from '@/hooks/useCities'
 import { BulkAssignZonesModal } from '@/components/admin/BulkAssignZonesModal'
 import { ImportUsersModal } from '@/components/admin/ImportUsersModal'
+import { ImportEmployeeIdsModal } from '@/components/admin/ImportEmployeeIdsModal'
+import { Toast } from '@/components/ui/Toast'
 import { UsersTabs } from '@/components/admin/UsersTabs'
 import { useAuthStore } from '@/stores/auth-store'
 import { exportUsers } from '@/lib/export-users'
@@ -73,6 +75,17 @@ const ROLE_CHIP = {
   TECHNICIAN: 'bg-scan-tint text-scan',
 }
 
+// 409 EMPLOYEE_ID_TAKEN names the login that holds the ID (spec 2026-12-21-employee-ids-design).
+function saveErrorMessage(err) {
+  const e = err.response?.data?.error
+  if (e?.code === 'EMPLOYEE_ID_TAKEN') {
+    const d = e.details
+    const holder = typeof d === 'string' ? d : (d?.holder ?? d?.name ?? d?.holderName)
+    return holder ? `Employee ID already belongs to ${holder}` : (e.message ?? 'Employee ID already belongs to someone else')
+  }
+  return getApiErrorMessage(err, 'Could not save the user')
+}
+
 function RoleBadge({ role }) {
   return (
     <span
@@ -118,8 +131,9 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           zoneIds: initial.assignedZones?.map((zone) => zone.id) ?? [],
           managerId: initial.managerId ?? '',
           teamLeaderId: initial.teamLeaderId ?? '',
+          employeeId: initial.employeeId ?? '',
         }
-      : { name: '', email: '', password: '', role: 'SURVEYOR', zoneIds: [], managerId: '', teamLeaderId: '' },
+      : { name: '', email: '', password: '', role: 'SURVEYOR', zoneIds: [], managerId: '', teamLeaderId: '', employeeId: '' },
   )
   // The sales chain's candidate lists — fetched once, small. Managers to put a
   // team leader / executive under; team leaders to put an executive under.
@@ -195,7 +209,7 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           await apiClient.post('/users', { ...body, password: form.password, role: 'SURVEYOR' })
         }
       } else if (isEdit) {
-        const patch = { name: form.name, email: form.email }
+        const patch = { name: form.name, email: form.email, employeeId: form.employeeId.trim() || null }
         if (!isSelf) patch.role = form.role // never let an admin change their own role
         if (form.password.trim()) patch.password = form.password
         if (ZONE_ROLES.includes(form.role)) patch.zoneIds = form.zoneIds
@@ -218,7 +232,8 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
         }
         await apiClient.patch(`/users/${initial.id}`, patch)
       } else {
-        const body = { ...form }
+        const body = { ...form, employeeId: form.employeeId.trim() }
+        if (!body.employeeId) delete body.employeeId
         if (!ZONE_ROLES.includes(body.role)) delete body.zoneIds
         if (body.role === 'ACQUISITION_AGENT') {
           body.cityId = territory.cityId || null
@@ -240,7 +255,7 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
       onSaved()
       onClose()
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Could not save the user'))
+      setError(saveErrorMessage(err))
     } finally {
       setBusy(false)
     }
@@ -267,6 +282,17 @@ function UserFormModal({ onClose, onSaved, initial, isSelf, zones, asManager = f
           onChange={set('email')}
           required
         />
+        {/* Admin only — a zone manager's form keeps to name, email, password and zones. */}
+        {!asManager && (
+          <Input
+            id="u-employee-id"
+            label="Employee ID (optional)"
+            placeholder="e.g. EMP1042"
+            maxLength={40}
+            value={form.employeeId}
+            onChange={set('employeeId')}
+          />
+        )}
         <Input
           id="u-pass"
           label={isEdit ? 'New password' : 'Password'}
@@ -449,6 +475,8 @@ export default function AdminUsersPage() {
   const [editUser, setEditUser] = useState(null)
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [employeeIdsOpen, setEmployeeIdsOpen] = useState(false)
+  const [toast, setToast] = useState(null)
   const [exporting, setExporting] = useState(false)
 
   const [search, setSearch] = useState('')
@@ -592,6 +620,11 @@ export default function AdminUsersPage() {
     },
     // A manager's team is all surveyors — a Role column would say so on every row.
     ...(isManager ? [] : [{ key: 'role', header: 'Role', render: (u) => <RoleBadge role={u.role} /> }]),
+    {
+      key: 'employeeId',
+      header: 'Employee ID',
+      render: (u) => (u.employeeId ? <span className="whitespace-nowrap">{u.employeeId}</span> : <span className="text-faint">—</span>),
+    },
     { key: 'status', header: 'Status', render: (u) => <StatusBadge active={u.isActive} /> },
     ...(canEditRows
       ? [
@@ -636,8 +669,11 @@ export default function AdminUsersPage() {
         </div>
         {!isManager && <RoleBadge role={u.role} />}
       </div>
-      <div className="mt-2">
+      <div className="mt-2 flex items-center gap-2">
         <StatusBadge active={u.isActive} />
+        <span className="text-xs font-normal text-muted">
+          Employee ID: {u.employeeId ? <span className="font-medium text-ink">{u.employeeId}</span> : '—'}
+        </span>
       </div>
       {canEditRows && (
         <div className="mt-3 border-t border-line/60 pt-3">
@@ -696,6 +732,8 @@ export default function AdminUsersPage() {
         </p>
       )}
 
+      <Toast key={toast} message={toast} onDone={() => setToast(null)} duration={4000} />
+
       {(error || listError) && (
         <p className="mb-3 rounded-btn bg-bad-tint px-4 py-3 text-sm font-normal text-bad">
           {error ?? listError}
@@ -718,6 +756,12 @@ export default function AdminUsersPage() {
             <IconUpload className="h-4 w-4" /> Import users
           </button>
           <button
+            onClick={() => setEmployeeIdsOpen(true)}
+            className="inline-flex items-center gap-2 rounded-btn border border-line bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:border-fiber/50"
+          >
+            <IconUpload className="h-4 w-4" /> Import employee IDs
+          </button>
+          <button
             onClick={() => setBulkAssignOpen(true)}
             className="inline-flex items-center gap-2 rounded-btn border border-line bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:border-fiber/50"
           >
@@ -730,7 +774,7 @@ export default function AdminUsersPage() {
         <div className={isAdmin ? 'sm:col-span-2' : ''}>
           <Input
             id="u-search"
-            placeholder="Search name or email…"
+            placeholder="Search name, email or employee ID…"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
@@ -807,6 +851,15 @@ export default function AdminUsersPage() {
       )}
       {bulkAssignOpen && (
         <BulkAssignZonesModal onClose={() => setBulkAssignOpen(false)} onAssigned={refresh} />
+      )}
+      {employeeIdsOpen && (
+        <ImportEmployeeIdsModal
+          onClose={() => setEmployeeIdsOpen(false)}
+          onApplied={(message) => {
+            setToast(message)
+            refresh()
+          }}
+        />
       )}
       {importOpen && <ImportUsersModal onClose={() => setImportOpen(false)} onImported={refresh} />}
       {teamOf && <AreaHeadTeamDrawer head={teamOf} team={teams.teamOf(teamOf.id)} onClose={() => setTeamOf(null)} />}
