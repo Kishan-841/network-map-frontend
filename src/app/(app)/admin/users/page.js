@@ -26,7 +26,8 @@ import { ImportEmployeeIdsModal } from '@/components/admin/ImportEmployeeIdsModa
 import { Toast } from '@/components/ui/Toast'
 import { UsersTabs } from '@/components/admin/UsersTabs'
 import { useAuthStore } from '@/stores/auth-store'
-import { IconPlus, IconEdit, IconUpload } from '@/components/ui/icons'
+import { exportUsers } from '@/lib/export-users'
+import { IconDownload, IconPlus, IconEdit, IconUpload } from '@/components/ui/icons'
 
 const ROLES = [
   'SURVEYOR',
@@ -476,6 +477,7 @@ export default function AdminUsersPage() {
   const [importOpen, setImportOpen] = useState(false)
   const [employeeIdsOpen, setEmployeeIdsOpen] = useState(false)
   const [toast, setToast] = useState(null)
+  const [exporting, setExporting] = useState(false)
 
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -557,6 +559,18 @@ export default function AdminUsersPage() {
       setError(getApiErrorMessage(err, 'Update failed'))
     } finally {
       setBusyId(null)
+    }
+  }
+
+  async function exportDetails() {
+    setExporting(true)
+    setError(null)
+    try {
+      await exportUsers(apiClient)
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Could not export the users'))
+    } finally {
+      setExporting(false)
     }
   }
 
@@ -728,6 +742,13 @@ export default function AdminUsersPage() {
 
       {isAdmin && (
         <div className="mb-3 flex flex-wrap justify-end gap-2">
+          <button
+            onClick={exportDetails}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-btn border border-line bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:border-fiber/50 disabled:opacity-60"
+          >
+            <IconDownload className="h-4 w-4" /> {exporting ? 'Exporting…' : 'Export user details'}
+          </button>
           <button
             onClick={() => setImportOpen(true)}
             className="inline-flex items-center gap-2 rounded-btn border border-line bg-card px-4 py-2.5 text-sm font-medium transition-colors hover:border-fiber/50"
