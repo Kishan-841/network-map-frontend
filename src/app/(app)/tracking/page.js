@@ -114,7 +114,7 @@ function DayPanel({ day, result, focus, setFocus, name }) {
       ) : !d ? (
         <SkeletonRows rows={4} />
       ) : d.places.length === 0 ? (
-        <EmptyBox icon={IconPin} title="No locations on this day" body="Points come in every 15 minutes between Start day and End day. Try another date." />
+        <EmptyBox icon={IconPin} title="No locations on this day" body="Points come in every 15 minutes between punch in and punch out (HRMS). Try another date." />
       ) : (
         <>
           <div className="grid grid-cols-3 gap-2">

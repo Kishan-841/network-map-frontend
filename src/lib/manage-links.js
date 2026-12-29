@@ -105,7 +105,7 @@ const SUBTITLES = {
   '/admin/splitters': 'Splitters and their ports',
   '/admin/building-types': 'Form options',
   '/admin/users': 'Team & roles',
-  '/admin/attendance': 'Start / end day, off days',
+  '/admin/attendance': 'Punches, leave and offs from the HRMS',
   '/admin/pop-maintenance': 'Monthly before / after photos',
   '/admin/network-alerts': 'Fibre cuts and outages from the OLT portal',
   '/admin/fibre-cuts': 'Approve cut reports',

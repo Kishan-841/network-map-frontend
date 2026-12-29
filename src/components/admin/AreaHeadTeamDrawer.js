@@ -63,11 +63,11 @@ export function AreaHeadTeamDrawer({ head, team, onClose }) {
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
                   <div>
-                    <dt className="text-xs text-muted">Started</dt>
+                    <dt className="text-xs text-muted">In</dt>
                     <dd className="font-medium tabular-nums">{day?.startedAt ? istTime(day.startedAt) : '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted">Ended</dt>
+                    <dt className="text-xs text-muted">Out</dt>
                     <dd className="font-medium tabular-nums">{day?.endedAt ? istTime(day.endedAt) : '—'}</dd>
                   </div>
                   <div>

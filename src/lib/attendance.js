@@ -1,42 +1,37 @@
 /**
- * Attendance on the web (spec docs/superpowers/specs/2026-11-27-technicians-02-attendance-design.md).
- * The API computes each day's state; these only name and colour it. Pure, unit-tested.
+ * Attendance on the web, as the HRMS has it (spec docs/superpowers/specs/2026-12-29-hrms-attendance-design.md).
+ * Punches, leave and offs are made there; the API works out each day's state and these only name, group and colour it.
+ * Pure, unit-tested.
  */
 export const STATE_TEXT = {
   PRESENT: 'Present',
   LATE: 'Late',
   LEFT_EARLY: 'Left early',
+  HALF_DAY: 'Half day',
   WORKING: 'Working',
-  NOT_STARTED: 'Not started',
-  NOT_ENDED: 'Day not ended',
+  NOT_STARTED: 'Not punched in',
+  NOT_ENDED: 'No punch out',
   ABSENT: 'Absent',
-  OFF: 'Off',
+  LEAVE: 'On leave',
+  LEAVE_REQUESTED: 'Leave requested',
+  OFF: 'Weekly off',
+  OFF_REQUESTED: 'Off requested',
   HOLIDAY: 'Holiday',
-  MARKED_PRESENT: 'Marked present',
-  MARKED_ABSENT: 'Marked absent',
+  OTHER: 'HR entry',
   NONE: '',
+  // Why nothing can be shown (`problem` on a row).
+  NO_ID: 'No employee ID',
+  NOT_SYNCED: 'Not copied yet',
+  NOT_IN_HRMS: 'Not in the HRMS',
+  LEFT: 'Left in the HRMS',
 }
 
-const OK = 'bg-ok-tint text-ok'
-const WARN = 'bg-warn-tint text-warn'
-const BAD = 'bg-bad-tint text-bad'
-const MUTED = 'bg-line/60 text-muted'
-export const STATE_CHIP = {
-  PRESENT: OK,
-  MARKED_PRESENT: OK,
-  WORKING: OK,
-  LATE: WARN,
-  LEFT_EARLY: WARN,
-  NOT_ENDED: WARN,
-  ABSENT: BAD,
-  MARKED_ABSENT: BAD,
-  NOT_STARTED: MUTED,
-  OFF: MUTED,
-  HOLIDAY: MUTED,
-  NONE: MUTED,
+export const PROBLEM_TEXT = {
+  NO_ID: 'Add their employee ID in Users. Their HRMS attendance shows after the next copy.',
+  NOT_SYNCED: 'The HRMS is copied every 10 minutes. Look again shortly.',
+  NOT_IN_HRMS: 'Nobody in the HRMS has this employee ID. Correct it in Users.',
+  LEFT: 'The HRMS says this employee ID has left. Correct it in Users if it is the wrong one.',
 }
-
-export const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 /** Monday-first weeks of 'YYYY-MM-DD' (null outside the month). */
 export function monthGrid(month) {
@@ -61,39 +56,55 @@ export const istTime = (iso) => (iso ? new Date(new Date(iso).getTime() + IST_MS
 export const istToday = (now = new Date()) => new Date(now.getTime() + IST_MS).toISOString().slice(0, 10)
 export const istMonth = (now = new Date()) => istToday(now).slice(0, 7)
 
-/** Where they were, as a Google Maps link (null without a location). */
-export const mapsLink = (lat, lng) => (lat == null || lng == null ? null : `https://www.google.com/maps?q=${lat},${lng}`)
-
 /** Which summary card a day state counts towards on the Day view. */
 const BUCKETS = {
   PRESENT: 'present',
-  MARKED_PRESENT: 'present',
   LEFT_EARLY: 'present',
   NOT_ENDED: 'present',
   LATE: 'late',
+  HALF_DAY: 'late',
   WORKING: 'working',
   NOT_STARTED: 'notStarted',
   ABSENT: 'absent',
-  MARKED_ABSENT: 'absent',
+  LEAVE: 'leave',
+  LEAVE_REQUESTED: 'leave',
   OFF: 'off',
+  OFF_REQUESTED: 'off',
   HOLIDAY: 'off',
+  NO_ID: 'fix',
+  NOT_SYNCED: 'fix',
+  NOT_IN_HRMS: 'fix',
+  LEFT: 'fix',
 }
 export const bucketOf = (state) => BUCKETS[state] ?? 'other'
 
 const TONE_OF = {
   PRESENT: 'ok',
-  MARKED_PRESENT: 'ok',
   WORKING: 'info',
   LATE: 'warn',
   LEFT_EARLY: 'warn',
+  HALF_DAY: 'warn',
   NOT_ENDED: 'warn',
+  LEAVE_REQUESTED: 'warn',
+  OFF_REQUESTED: 'warn',
   ABSENT: 'bad',
-  MARKED_ABSENT: 'bad',
-  NOT_STARTED: 'muted',
-  OFF: 'muted',
-  HOLIDAY: 'muted',
+  NO_ID: 'warn',
+  NOT_IN_HRMS: 'warn',
+  LEFT: 'warn',
 }
 export const stateTone = (state) => TONE_OF[state] ?? 'muted'
+
+/** A month in four numbers. Half days are their own number, not counted as present. */
+export function monthTally(days) {
+  const t = { present: 0, halfDay: 0, absent: 0, leave: 0 }
+  for (const { state } of days ?? []) {
+    if (['PRESENT', 'LATE', 'LEFT_EARLY', 'NOT_ENDED', 'WORKING'].includes(state)) t.present += 1
+    else if (state === 'HALF_DAY') t.halfDay += 1
+    else if (state === 'ABSENT') t.absent += 1
+    else if (state === 'LEAVE') t.leave += 1
+  }
+  return t
+}
 
 /** '8h 45m' between two times, or null. */
 export function hoursBetween(from, to) {
