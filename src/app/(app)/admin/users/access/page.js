@@ -106,7 +106,7 @@ export default function AssignAccessesPage() {
       key: 'user',
       header: 'User',
       render: (u) => (
-        <div className={`min-w-0 max-w-[280px] ${u.isActive ? '' : 'opacity-60'}`}>
+        <div className={`min-w-0 max-w-[180px] xl:max-w-[280px] 2xl:max-w-[420px] ${u.isActive ? '' : 'opacity-60'}`}>
           <p className="truncate font-bold">{u.name}</p>
           <p className="truncate text-sm font-normal text-muted">{u.email}</p>
         </div>
@@ -153,7 +153,7 @@ export default function AssignAccessesPage() {
   )
 
   return (
-    <main className="mx-auto max-w-3xl">
+    <main className="mx-auto max-w-6xl">
       <PageHeader
         title="Users"
         sub="Choose what each person may do beyond their role"

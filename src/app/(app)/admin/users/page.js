@@ -433,7 +433,7 @@ function RowActions({ user, currentUserId, busyId, onEdit, onToggle, editDisable
   const busy = busyId === user.id
   const isSelf = user.id === currentUserId
   return (
-    <div className="flex justify-end gap-2">
+    <div className="flex justify-end gap-2 lg:flex-col lg:items-end xl:flex-row xl:items-center">
       <button
         type="button"
         onClick={() => onEdit(user)}
@@ -600,7 +600,7 @@ export default function AdminUsersPage() {
       key: 'user',
       header: 'User',
       render: (u) => (
-        <div className="min-w-0 max-w-[280px]">
+        <div className="min-w-0 max-w-[220px] xl:max-w-[260px] 2xl:max-w-[420px]">
           <p className="truncate font-bold">
             {u.name}
             {youTag(u)}
@@ -619,13 +619,34 @@ export default function AdminUsersPage() {
       ),
     },
     // A manager's team is all surveyors — a Role column would say so on every row.
-    ...(isManager ? [] : [{ key: 'role', header: 'Role', render: (u) => <RoleBadge role={u.role} /> }]),
+    // On a small laptop the status sits under the role, so the table fits without a sideways scroll.
+    ...(isManager
+      ? []
+      : [
+          {
+            key: 'role',
+            header: 'Role',
+            render: (u) => (
+              <div className="flex flex-col items-start gap-1.5">
+                <RoleBadge role={u.role} />
+                <span className="xl:hidden">
+                  <StatusBadge active={u.isActive} />
+                </span>
+              </div>
+            ),
+          },
+        ]),
     {
       key: 'employeeId',
       header: 'Employee ID',
       render: (u) => (u.employeeId ? <span className="whitespace-nowrap">{u.employeeId}</span> : <span className="text-faint">—</span>),
     },
-    { key: 'status', header: 'Status', render: (u) => <StatusBadge active={u.isActive} /> },
+    {
+      key: 'status',
+      header: 'Status',
+      ...(!isManager && { headerClassName: 'hidden xl:table-cell', className: 'hidden xl:table-cell' }),
+      render: (u) => <StatusBadge active={u.isActive} />,
+    },
     ...(canEditRows
       ? [
           {
@@ -699,7 +720,7 @@ export default function AdminUsersPage() {
   )
 
   return (
-    <main className="mx-auto max-w-3xl">
+    <main className="mx-auto max-w-6xl">
       <PageHeader
         title={isManager ? 'My team' : 'Users'}
         sub={isManager ? 'Surveyors who report to you' : 'Survey team accounts and roles'}
